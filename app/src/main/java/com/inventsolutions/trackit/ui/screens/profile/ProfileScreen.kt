@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -39,18 +42,29 @@ private const val PROFILE_PREFS = "trackit_personal_profile"
 
 @Composable
 fun ProfileScreen(
-    onOpenPersonalInformation: () -> Unit,
-    onOpenAppearance: () -> Unit,
-    onOpenBackupRestore: () -> Unit,
-    onOpenMpesaImport: () -> Unit,
-    onBack: () -> Unit
+    selectedMode: String,
+    onModeSelected: (String) -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
+    onBack: () -> Unit,
+    smsImportContent: @Composable (onClose: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
-    val preferences = context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE)
-    val fullName = preferences.getString("full_name", "").orEmpty()
-    val email = preferences.getString("email", "").orEmpty()
-    val phone = preferences.getString("phone", "").orEmpty()
-    val location = preferences.getString("location", "").orEmpty()
+    val preferences = remember { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
+    var fullName by remember { mutableStateOf(preferences.getString("full_name", "").orEmpty()) }
+    var email by remember { mutableStateOf(preferences.getString("email", "").orEmpty()) }
+    var phone by remember { mutableStateOf(preferences.getString("phone", "").orEmpty()) }
+    var location by remember { mutableStateOf(preferences.getString("location", "").orEmpty()) }
+    var expandedSection by remember { mutableStateOf<String?>(null) }
+
+    fun closePersonalInformation() {
+        fullName = preferences.getString("full_name", "").orEmpty()
+        email = preferences.getString("email", "").orEmpty()
+        phone = preferences.getString("phone", "").orEmpty()
+        location = preferences.getString("location", "").orEmpty()
+        expandedSection = null
+    }
+
     val initials = fullName.trim().split(Regex("\\s+"))
         .filter { it.isNotBlank() }
         .take(2)
@@ -65,14 +79,11 @@ fun ProfileScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        // Brand-led header and profile identity.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    brush = Brush.linearGradient(
-                        listOf(TrackItNavy, Color(0xFF174B40))
-                    ),
+                    brush = Brush.linearGradient(listOf(TrackItNavy, Color(0xFF174B40))),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -83,11 +94,7 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    TrackItIcon(
-                        R.drawable.ic_lucide_arrow_left,
-                        "Back",
-                        tint = Color.White
-                    )
+                    TrackItIcon(R.drawable.ic_lucide_arrow_left, "Back", tint = Color.White)
                 }
                 Text(
                     "Settings",
@@ -121,7 +128,9 @@ fun ProfileScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenPersonalInformation)
+                    .clickable {
+                        expandedSection = if (expandedSection == "profile") null else "profile"
+                    }
                     .padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(13.dp)
@@ -159,55 +168,72 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFBFD2CC)
                     )
+                    if (location.isNotBlank()) {
+                        Text(location, style = MaterialTheme.typography.labelSmall, color = Color(0xFFBFD2CC))
+                    }
                 }
                 Text(
-                    "›",
+                    if (expandedSection == "profile") "⌃" else "⌄",
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color(0xFFBFD2CC)
                 )
             }
-            if (location.isNotBlank()) {
-                Text(
-                    location,
-                    modifier = Modifier.padding(start = 61.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFBFD2CC)
+            if (expandedSection == "profile") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.08f)
+                ) {
+                    PersonalInformationScreen(
+                        onBack = ::closePersonalInformation,
+                        embedded = true
+                    )
+                }
+            }
+        }
+
+        SettingsSection(title = "PERSONALIZATION") {
+            ExpandableSettingsRow(
+                title = "Appearance",
+                subtitle = "Choose light, dark or system theme",
+                icon = { TrackItIcon(R.drawable.ic_lucide_settings, null, tint = MaterialTheme.colorScheme.primary, size = 21.dp) },
+                expanded = expandedSection == "appearance",
+                onClick = { expandedSection = if (expandedSection == "appearance") null else "appearance" }
+            ) {
+                AppearanceScreen(
+                    selectedMode = selectedMode,
+                    onModeSelected = onModeSelected,
+                    onBack = { expandedSection = null },
+                    embedded = true
                 )
             }
         }
 
-        // Preferences are grouped together in one continuous surface.
-        SettingsSection(title = "PERSONALIZATION") {
-            SettingsRow(
-                title = "Personal information",
-                subtitle = "Name, email, phone and location",
-                icon = { TrackItIcon(R.drawable.ic_lucide_user, null, tint = MaterialTheme.colorScheme.primary, size = 21.dp) },
-                onClick = onOpenPersonalInformation
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow(
-                title = "Appearance",
-                subtitle = "Choose light, dark or system theme",
-                icon = { TrackItIcon(R.drawable.ic_lucide_settings, null, tint = MaterialTheme.colorScheme.primary, size = 21.dp) },
-                onClick = onOpenAppearance
-            )
-        }
-
-        // Financial data actions share a single grouped panel.
         SettingsSection(title = "FINANCIAL DATA") {
-            SettingsRow(
+            ExpandableSettingsRow(
                 title = "Backup & Restore",
                 subtitle = "Manage copies of your financial records",
                 icon = { Text("⇅", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
-                onClick = onOpenBackupRestore
-            )
+                expanded = expandedSection == "backup",
+                onClick = { expandedSection = if (expandedSection == "backup") null else "backup" }
+            ) {
+                BackupRestoreScreen(
+                    onBack = { expandedSection = null },
+                    onExportBackup = onExportBackup,
+                    onRestoreBackup = onRestoreBackup,
+                    embedded = true
+                )
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow(
+            ExpandableSettingsRow(
                 title = "Bank & M-Pesa SMS import",
                 subtitle = "Manage supported transaction detection",
                 icon = { Text("K", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
-                onClick = onOpenMpesaImport
-            )
+                expanded = expandedSection == "sms",
+                onClick = { expandedSection = if (expandedSection == "sms") null else "sms" }
+            ) {
+                smsImportContent { expandedSection = null }
+            }
         }
 
         Column(
@@ -252,65 +278,49 @@ private fun SettingsSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant
-            )
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 15.dp),
-                content = content
-            )
+            Column(modifier = Modifier.padding(horizontal = 15.dp), content = content)
         }
     }
 }
 
 @Composable
-private fun SettingsRow(
+private fun ExpandableSettingsRow(
     title: String,
     subtitle: String,
     icon: @Composable () -> Unit,
-    onClick: () -> Unit
+    expanded: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Box(
-                modifier = Modifier.size(42.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                icon()
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) { icon() }
             }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                if (expanded) "⌃" else "⌄",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Text(
-            "›",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (expanded) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            content()
+        }
     }
 }
