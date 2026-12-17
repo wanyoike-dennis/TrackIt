@@ -224,9 +224,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             type !in setOf(MoneyTransaction.INCOME, MoneyTransaction.EXPENSE) ||
             paymentMethod.isBlank() ||
             frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.MONTHLY) ||
+            (type == MoneyTransaction.INCOME && accountId == null) ||
             (accountId != null && _uiState.value.accounts.none { it.id == accountId && !it.archived })
         ) {
-            _uiState.update { it.copy(errorMessage = "Enter a title, valid amount, category, payment method and repeat frequency.") }
+            _uiState.update { it.copy(errorMessage = if (type == MoneyTransaction.INCOME && accountId == null)
+                "Select the account that will receive each recurring income payment."
+            else "Enter a title, valid amount, category, payment method and repeat frequency.") }
             return
         }
         viewModelScope.launch {
@@ -323,8 +326,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(errorMessage = "Choose or enter a category.") }
             return false
         }
+        if (type == MoneyTransaction.INCOME && accountId == null) {
+            _uiState.update { it.copy(errorMessage = "Select the account where this income was received.") }
+            return false
+        }
         if (accountId != null && _uiState.value.accounts.none { it.id == accountId && !it.archived }) {
-            _uiState.update { it.copy(errorMessage = "Choose an active account or leave the transaction unassigned.") }
+            _uiState.update { it.copy(errorMessage = "Choose an active account for this transaction.") }
             return false
         }
 
