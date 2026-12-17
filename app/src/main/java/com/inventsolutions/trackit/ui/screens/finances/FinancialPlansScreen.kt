@@ -1329,7 +1329,7 @@ private fun SavingsRecordCard(
                 )
             }
             TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                TrackItIcon(R.drawable.ic_lucide_trash, "Delete savings", size = 18.dp,
+                TrackItIcon(R.drawable.ic_lucide_trash, "Delete savings", size = 21.dp,
                     tint = MaterialTheme.colorScheme.error)
             }
         }
@@ -1374,7 +1374,7 @@ private fun SavingsRecordCard(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TextButton(onClick = onHistory, modifier = Modifier.weight(1f)) {
-                TrackItIcon(R.drawable.ic_lucide_clock, null, size = 17.dp)
+                TrackItIcon(R.drawable.ic_lucide_clock, null, size = 20.dp)
                 Spacer(Modifier.width(5.dp))
                 Text("History")
             }
