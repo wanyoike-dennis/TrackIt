@@ -173,7 +173,7 @@ fun BudgetScreen(
                         value = amount,
                         onValueChange = { amount = it; validation = null },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Total monthly allocation (KSh)") },
+                        label = { Text(if (isSavingsForm) "Planned savings this month (KSh)" else "Total monthly allocation (KSh)") },
                         singleLine = true
                     )
                     Card(
@@ -313,6 +313,14 @@ fun BudgetScreen(
                             )
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Expense budgets", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(formatKes(totalLimit), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Savings plan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(formatKes(plannedSavings), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 "Planned allocations",
                                 style = MaterialTheme.typography.labelMedium,
@@ -436,7 +444,7 @@ fun BudgetScreen(
             }
         }
 
-        val budgetAlerts = budgets.flatMap { budget ->
+        val budgetAlerts = expenseBudgets.flatMap { budget ->
             val categoryKey = budget.category.lowercase(Locale.getDefault())
             val monthlySpent = spendingByCategory[categoryKey] ?: 0L
             val dailySpent = spendingTodayByCategory[categoryKey] ?: 0L
