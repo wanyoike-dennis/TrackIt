@@ -624,6 +624,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             accountId = accountId
                         )
                     },
+                    onUpdatePayday = viewModel::updateRecurringTransaction,
                     onSetPaydayActive = viewModel::setRecurringTransactionActive,
                     onDeletePayday = viewModel::deleteRecurringTransaction,
                     onExportBackup = {
