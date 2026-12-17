@@ -32,7 +32,7 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = TrackItSurfaceVariantLight,
     onSurfaceVariant = TrackItTextMutedLight,
     outline = Color(0xFF8A94A6),
-    outlineVariant = TrackItSurfaceVariantLight
+    outlineVariant = TrackItOutlineLight
 )
 
 private val DarkColorScheme = darkColorScheme(
