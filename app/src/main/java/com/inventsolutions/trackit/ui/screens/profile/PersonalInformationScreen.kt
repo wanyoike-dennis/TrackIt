@@ -189,7 +189,7 @@ private fun InitialProfileSetup(
                     color = MaterialTheme.colorScheme.tertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp)
             }
-            Text("Your money.\nYour picture.", color = Color.White,
+            Text("Your money.\nYour picture.", color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
             Text("Set up your profile so your financial space feels like yours from day one.",
                 color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.bodyMedium,
