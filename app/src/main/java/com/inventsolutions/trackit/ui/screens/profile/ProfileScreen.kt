@@ -75,10 +75,15 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -103,12 +108,7 @@ fun ProfileScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
                 )
-                TrackItIcon(
-                    R.drawable.ic_lucide_settings,
-                    "Settings",
-                    tint = Color.White.copy(alpha = 0.78f),
-                    size = 21.dp
-                )
+
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -236,8 +236,11 @@ fun ProfileScreen(
             }
         }
 
+        }
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
