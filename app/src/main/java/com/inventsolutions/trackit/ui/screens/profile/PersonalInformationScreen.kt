@@ -40,8 +40,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiary
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primary
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
