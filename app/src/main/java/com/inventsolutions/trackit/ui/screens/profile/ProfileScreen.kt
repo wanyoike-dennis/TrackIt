@@ -1,6 +1,7 @@
 package com.inventsolutions.trackit.ui.screens.profile
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +56,10 @@ fun ProfileScreen(
     var phone by remember { mutableStateOf(preferences.getString("phone", "").orEmpty()) }
     var location by remember { mutableStateOf(preferences.getString("location", "").orEmpty()) }
     var expandedSection by remember { mutableStateOf<String?>(null) }
+
+    BackHandler {
+        if (expandedSection != null) expandedSection = null else onBack()
+    }
 
     fun closePersonalInformation() {
         fullName = preferences.getString("full_name", "").orEmpty()
@@ -94,23 +98,6 @@ fun ProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    TrackItIcon(R.drawable.ic_lucide_arrow_left, "Back", tint = Color.White)
-                }
-                Text(
-                    "Settings",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
-
-            }
-
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     "Make TrackIt yours.",
