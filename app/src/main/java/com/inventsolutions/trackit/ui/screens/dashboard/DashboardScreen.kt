@@ -377,7 +377,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             it.entryType == FinancialRecordEntry.SPENDING &&
                 it.financialRecordId in allowanceRecordTitles.keys
         }
-        .groupBy { allowanceRecordTitles[it.key]?.ifBlank { "Allowance" } ?: "Allowance" }
+        .groupBy { allowanceRecordTitles[it.financialRecordId]?.ifBlank { "Allowance" } ?: "Allowance" }
         .mapValues { (_, entries) -> entries.sumOf { it.amountMinor } }
     val topExpenseCategory = (monthlyExpenseByCategory.keys + monthlyAllowanceSpendingByCategory.keys)
         .associateWith { category ->
