@@ -258,6 +258,30 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun updateRecurringTransaction(item: RecurringTransaction) {
+        val title = item.title.trim()
+        if (title.isBlank() || item.amountMinor <= 0L ||
+            item.frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.BIWEEKLY, RecurringTransaction.MONTHLY) ||
+            item.type !in setOf(MoneyTransaction.INCOME, MoneyTransaction.EXPENSE) ||
+            (item.type == MoneyTransaction.INCOME && item.accountId == null) ||
+            (item.accountId != null && _uiState.value.accounts.none { it.id == item.accountId && !it.archived })
+        ) {
+            _uiState.update { it.copy(errorMessage = "Enter valid recurring income details and choose an active destination account.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                recurringTransactionDao.update(item.copy(title = title))
+                processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
+            }.onSuccess {
+                _uiState.update { state -> state.copy(errorMessage = null) }
+            }.onFailure {
+                _uiState.update { state -> state.copy(errorMessage = "Couldn't save these recurring income changes.") }
+            }
+        }
+    }
+
     fun setRecurringTransactionActive(item: RecurringTransaction, active: Boolean) {
         viewModelScope.launch {
             runCatching {
