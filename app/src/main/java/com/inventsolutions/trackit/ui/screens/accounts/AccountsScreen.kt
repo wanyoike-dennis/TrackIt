@@ -295,7 +295,7 @@ fun AccountsScreen(
                     .fillMaxWidth()
                     .background(
                         brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(Color(0xFF123B32), Color(0xFF1D5547))
+                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)
                         ),
                         shape = RoundedCornerShape(22.dp)
                     )
@@ -306,18 +306,18 @@ fun AccountsScreen(
                     "TOTAL BALANCE",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFB9D7CC)
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
                 Text(
                     accountKes(active.sumOf { balances[it.id] ?: it.openingBalanceMinor }),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
                 Text(
                     "${active.size} active ${if (active.size == 1) "account" else "accounts"}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFD1E4DD)
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
 
