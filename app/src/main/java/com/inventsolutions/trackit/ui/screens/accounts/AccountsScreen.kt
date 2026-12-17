@@ -369,6 +369,53 @@ fun AccountsScreen(
                     )
                 }
             } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    if (active.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ACTIVE ACCOUNTS",
+                                modifier = Modifier.padding(top = 4.dp, bottom = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        items(active, key = { it.id }) { account ->
+                            AccountListCard(
+                                account = account,
+                                balance = balances[account.id] ?: account.openingBalanceMinor,
+                                onClick = { selectedAccount = account },
+                                onEdit = { editingAccount = account },
+                                onArchive = { onArchive(account) }
+                            )
+                        }
+                    }
+                    if (archived.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ARCHIVED",
+                                modifier = Modifier.padding(top = 14.dp, bottom = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        items(archived, key = { it.id }) { account ->
+                            AccountListCard(
+                                account = account,
+                                balance = balances[account.id] ?: account.openingBalanceMinor,
+                                onClick = { selectedAccount = account },
+                                onEdit = { editingAccount = account },
+                                onArchive = { onArchive(account) }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
