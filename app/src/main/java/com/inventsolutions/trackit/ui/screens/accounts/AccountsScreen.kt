@@ -88,7 +88,8 @@ private fun FinancialRecordEntry.label(): String = when (entryType) {
 @Composable
 private fun AccountTypeIcon(type: String, archived: Boolean) {
     val icon = when (type) {
-        FinancialAccount.MPESA, FinancialAccount.CASH -> R.drawable.ic_lucide_wallet
+        FinancialAccount.MPESA -> R.drawable.ic_lucide_wallet
+        FinancialAccount.CASH -> R.drawable.ic_lucide_banknote
         FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
         else -> R.drawable.ic_lucide_receipt
     }
@@ -177,7 +178,7 @@ private fun AccountActivityCard(
 ) {
     val transfer = title.startsWith("Transfer")
     val icon = when {
-        transfer -> R.drawable.ic_lucide_repeat
+        transfer -> R.drawable.ic_lucide_arrow_left_right
         incoming -> R.drawable.ic_lucide_arrow_down_left
         else -> R.drawable.ic_lucide_arrow_up_right
     }
@@ -336,7 +337,7 @@ fun AccountsScreen(
                     enabled = active.size >= 2,
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_repeat, null, size = 20.dp)
+                    TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 20.dp)
                     Text("Transfer")
                 }
             }
@@ -548,7 +549,7 @@ fun AccountsScreen(
                         ) {
                             Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
                                 TrackItIcon(
-                                    R.drawable.ic_lucide_repeat,
+                                    R.drawable.ic_lucide_arrow_left_right,
                                     null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     size = 23.dp
