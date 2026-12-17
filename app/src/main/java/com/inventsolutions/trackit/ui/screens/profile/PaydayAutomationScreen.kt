@@ -137,9 +137,13 @@ private fun IncomeScheduleCard(
                 }
             }
             Text("$frequency · Next payday: $nextDate", style = MaterialTheme.typography.bodyMedium)
-            Text("Deposited into $accountName", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("Deposited into $accountName", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { actionsExpanded = true }) {
                         Text("⋮", style = MaterialTheme.typography.titleLarge)
