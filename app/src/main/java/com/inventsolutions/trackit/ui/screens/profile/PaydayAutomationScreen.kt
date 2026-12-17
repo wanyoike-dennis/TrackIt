@@ -68,7 +68,14 @@ fun PaydayAutomationScreen(
                 Text("＋ Add income")
             }
         }
-        if (incomeSchedules.isEmpty() || showForm) {
+        if (incomeSchedules.isEmpty() && !showForm) {
+            Text("No income schedules saved yet.", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { editingSchedule = null; showForm = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("＋ Add income")
+            }
+        }
+        if (showForm) {
             PaydayIncomeForm(
                 accounts = accounts,
                 initial = editingSchedule,
