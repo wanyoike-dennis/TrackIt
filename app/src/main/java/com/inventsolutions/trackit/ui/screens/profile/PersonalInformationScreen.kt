@@ -40,8 +40,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.inventsolutions.trackit.ui.theme.TrackItAmber
-import com.inventsolutions.trackit.ui.theme.TrackItEmerald
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiary
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primary
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
@@ -153,10 +153,10 @@ private fun InitialProfileSetup(
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = RoundedCornerShape(14.dp),
-                color = TrackItEmerald
+                color = MaterialTheme.colorScheme.primary
             ) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text("T", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("T", color = MaterialTheme.colorScheme.onPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -167,9 +167,9 @@ private fun InitialProfileSetup(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.weight(1f))
-            Surface(shape = CircleShape, color = TrackItEmerald.copy(alpha = 0.10f)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)) {
                 Text("WELCOME", modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                    color = TrackItEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 0.7.sp)
             }
         }
@@ -177,22 +177,22 @@ private fun InitialProfileSetup(
         Column(
             modifier = Modifier.fillMaxWidth()
                 .background(
-                    brush = Brush.linearGradient(listOf(TrackItNavy, Color(0xFF174B40))),
+                    brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .padding(horizontal = 22.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = RoundedCornerShape(9.dp), color = TrackItAmber.copy(alpha = 0.16f)) {
+            Surface(shape = RoundedCornerShape(9.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)) {
                 Text("LET’S GET YOU STARTED",
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = TrackItAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.tertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp)
             }
             Text("Your money.\nYour picture.", color = Color.White,
                 fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
             Text("Set up your profile so your financial space feels like yours from day one.",
-                color = Color(0xFFD0D9E2), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.bodyMedium,
                 lineHeight = 22.sp)
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically,
@@ -200,14 +200,14 @@ private fun InitialProfileSetup(
                 Surface(modifier = Modifier.size(28.dp), shape = CircleShape,
                     color = Color.White.copy(alpha = 0.12f)) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text("1", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("1", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Profile details", color = Color.White, fontWeight = FontWeight.SemiBold,
+                    Text("Profile details", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.labelMedium)
                     Text("One quick step before your dashboard",
-                        color = Color(0xFFB8C7C7), fontSize = 11.sp)
+                        color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp)
                 }
             }
         }
@@ -242,7 +242,7 @@ private fun InitialProfileSetup(
             onClick = onSave,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TrackItEmerald)
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
             Text("Save profile and continue", fontWeight = FontWeight.Bold,
                 fontSize = 15.sp)
@@ -283,7 +283,7 @@ private fun ProfileField(
             shape = RoundedCornerShape(15.dp),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = TrackItEmerald,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
