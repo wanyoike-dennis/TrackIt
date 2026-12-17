@@ -1,6 +1,7 @@
 package com.inventsolutions.trackit.ui.screens.dashboard
 
 import com.inventsolutions.trackit.R
+import com.inventsolutions.trackit.ui.components.TrackItIcon
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1646,11 +1647,12 @@ private fun TrackItNavigationIcon(
         "Money" -> R.drawable.ic_lucide_wallet
         else -> R.drawable.ic_lucide_wallet
     }
-    androidx.compose.material3.Icon(
-        painter = androidx.compose.ui.res.painterResource(iconRes),
+    TrackItIcon(
+        iconRes = iconRes,
         contentDescription = null,
         tint = color,
-        modifier = modifier
+        modifier = modifier,
+        size = 24.dp
     )
 }
 
@@ -1664,11 +1666,12 @@ private fun DashboardGlyph(name: String, color: Color, modifier: Modifier = Modi
         "savings" -> R.drawable.ic_lucide_wallet
         else -> R.drawable.ic_lucide_chart
     }
-    androidx.compose.material3.Icon(
-        painter = androidx.compose.ui.res.painterResource(iconRes),
+    TrackItIcon(
+        iconRes = iconRes,
         contentDescription = null,
         tint = color,
-        modifier = modifier
+        modifier = modifier,
+        size = 24.dp
     )
 }
 
