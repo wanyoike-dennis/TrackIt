@@ -244,7 +244,7 @@ fun FinancialPlansScreen(
             ) {
                 FinanceTab("Debts", R.drawable.ic_lucide_repeat, section == FinanceSection.DEBTS, Modifier.weight(1f)) { section = FinanceSection.DEBTS }
                 FinanceTab("Savings", R.drawable.ic_lucide_piggy_bank, section == FinanceSection.SAVINGS, Modifier.weight(1f)) { section = FinanceSection.SAVINGS }
-                FinanceTab("Allowance", R.drawable.ic_lucide_dollar_sign, section == FinanceSection.ALLOWANCE, Modifier.weight(1f)) { section = FinanceSection.ALLOWANCE }
+                FinanceTab("Allowance", R.drawable.ic_lucide_banknote, section == FinanceSection.ALLOWANCE, Modifier.weight(1f)) { section = FinanceSection.ALLOWANCE }
             }
         }
 
