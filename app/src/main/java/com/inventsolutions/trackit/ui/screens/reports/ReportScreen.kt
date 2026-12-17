@@ -313,30 +313,26 @@ fun ReportScreen(
                 Text("No spending recorded for this period.", modifier = Modifier.padding(12.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            ReportDonutChart(
-                                values = categorySpending.map { it.amount },
-                                colors = reportChartColors(),
-                                modifier = Modifier.size(184.dp)
-                            )
-                        }
-                        categorySpending.forEachIndexed { index, category ->
-                            val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Canvas(Modifier.size(10.dp)) {
-                                    drawCircle(reportChartColors()[index % reportChartColors().size])
-                                }
-                                Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(reportKes(category.amount), style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        ReportDonutChart(
+                            values = categorySpending.map { it.amount },
+                            colors = reportChartColors(),
+                            modifier = Modifier.size(210.dp)
+                        )
+                    }
+                    categorySpending.forEachIndexed { index, category ->
+                        val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Canvas(Modifier.size(10.dp)) {
+                                drawCircle(reportChartColors()[index % reportChartColors().size])
                             }
+                            Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(reportKes(category.amount), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -349,10 +345,7 @@ fun ReportScreen(
                     Text("Monthly activity over the last six months.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         ReportChartLegend("Income", MaterialTheme.colorScheme.primary)
                         ReportChartLegend("Expenses", MaterialTheme.colorScheme.tertiary)
@@ -361,10 +354,9 @@ fun ReportScreen(
                         months = monthTrends,
                         incomeColor = MaterialTheme.colorScheme.primary,
                         expenseColor = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                        modifier = Modifier.fillMaxWidth().height(230.dp)
                     )
                 }
-            }
             }
         }
         item {
@@ -389,13 +381,7 @@ fun ReportScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Savings & debt progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         ReportSummaryRow("Total saved", totalSaved)
@@ -446,7 +432,6 @@ fun ReportScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             ReportSummaryRow("Money owed to you", totalOwedToMe)
                         }
-                    }
                 }
             }
         }
