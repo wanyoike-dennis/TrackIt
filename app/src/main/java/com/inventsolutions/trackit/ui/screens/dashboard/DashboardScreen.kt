@@ -1671,7 +1671,7 @@ private fun DashboardGlyph(name: String, color: Color, modifier: Modifier = Modi
         contentDescription = null,
         tint = color,
         modifier = modifier,
-        size = 24.dp
+        size = 28.dp
     )
 }
 
