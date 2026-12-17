@@ -1,6 +1,7 @@
 package com.inventsolutions.trackit.ui.screens.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -112,6 +114,7 @@ private fun IncomeScheduleCard(
 ) {
     val amount = NumberFormat.getNumberInstance(Locale("en", "KE")).format(item.amountMinor / 100.0)
     val nextDate = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(item.nextRunEpochMillis))
+    var actionsExpanded by remember(item.id) { mutableStateOf(false) }
     val frequency = when (item.frequency) {
         RecurringTransaction.WEEKLY -> "Weekly"
         RecurringTransaction.BIWEEKLY -> "Every two weeks"
@@ -127,19 +130,32 @@ private fun IncomeScheduleCard(
                         color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                    Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.labelSmall,
-                        color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.labelSmall,
+                            color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold)
+                        Box {
+                            IconButton(onClick = { actionsExpanded = true }) {
+                                Text("⋮", style = MaterialTheme.typography.titleLarge)
+                            }
+                            DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit") },
+                                    onClick = { actionsExpanded = false; onEdit() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                    onClick = { actionsExpanded = false; onDelete() }
+                                )
+                            }
+                        }
+                    }
                     Switch(checked = item.active, onCheckedChange = onSetActive)
                 }
             }
             Text("$frequency · Next payday: $nextDate", style = MaterialTheme.typography.bodyMedium)
             Text("Deposited into $accountName", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
-                TextButton(onClick = onDelete) { Text("Delete") }
-            }
         }
     }
 }
