@@ -223,7 +223,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         if (title.isBlank() || category.isBlank() || amountMinor <= 0L ||
             type !in setOf(MoneyTransaction.INCOME, MoneyTransaction.EXPENSE) ||
             paymentMethod.isBlank() ||
-            frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.MONTHLY) ||
+            frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.BIWEEKLY, RecurringTransaction.MONTHLY) ||
             (type == MoneyTransaction.INCOME && accountId == null) ||
             (accountId != null && _uiState.value.accounts.none { it.id == accountId && !it.archived })
         ) {
@@ -286,9 +286,14 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                         do {
                             add(
                                 java.util.Calendar.DAY_OF_MONTH,
-                                if (item.frequency == RecurringTransaction.WEEKLY) 7 else 0
+                                when (item.frequency) { RecurringTransaction.WEEKLY -> 7; RecurringTransaction.BIWEEKLY -> 14; else -> 0 }
                             )
-                            if (item.frequency == RecurringTransaction.MONTHLY) add(java.util.Calendar.MONTH, 1)
+                            if (item.frequency == RecurringTransaction.MONTHLY) {
+                                val targetDay = get(java.util.Calendar.DAY_OF_MONTH)
+                                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                                add(java.util.Calendar.MONTH, 1)
+                                set(java.util.Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
+                            }
                         } while (timeInMillis <= now)
                     }.timeInMillis
                     database.transactionDao().insert(
