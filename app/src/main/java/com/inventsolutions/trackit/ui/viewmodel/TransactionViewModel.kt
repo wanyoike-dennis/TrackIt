@@ -19,6 +19,7 @@ import com.inventsolutions.trackit.data.repository.ExpenseCategoryRepository
 import com.inventsolutions.trackit.data.repository.MonthlyBudgetRepository
 import com.inventsolutions.trackit.data.repository.TransactionRepository
 import com.inventsolutions.trackit.notifications.BudgetNotifications
+import com.inventsolutions.trackit.notifications.PaydayAutomation
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -249,6 +250,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                     )
                 )
                 processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
                 _uiState.update { it.copy(errorMessage = null) }
             } catch (_: Exception) {
                 _uiState.update { it.copy(errorMessage = "Couldn't save the recurring transaction. Please try again.") }
@@ -261,6 +263,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             runCatching {
                 recurringTransactionDao.update(item.copy(active = active))
                 if (active) processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
             }
                 .onSuccess { _uiState.update { state -> state.copy(errorMessage = null) } }
                 .onFailure { _uiState.update { state -> state.copy(errorMessage = "Couldn't update this recurring transaction.") } }
