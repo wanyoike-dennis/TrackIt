@@ -556,18 +556,44 @@ fun TransactionEntryScreen(
                     ) { Text(dateLabel) }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Payment method", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { paymentMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(paymentMethod)
+                if (isIncome) {
+                    val destinationAccount = accounts.firstOrNull {
+                        it.id == selectedAccountId && !it.archived
                     }
-                    DropdownMenu(expanded = paymentMenuExpanded, onDismissRequest = { paymentMenuExpanded = false }) {
-                        paymentMethods.forEach { method ->
-                            DropdownMenuItem(text = { Text(method) }, onClick = {
-                                paymentMethod = method
-                                paymentMenuExpanded = false
-                            })
+                    val derivedPaymentMethod = when (destinationAccount?.type) {
+                        FinancialAccount.BANK -> "Bank"
+                        FinancialAccount.MPESA -> "M-Pesa"
+                        FinancialAccount.CASH -> "Cash"
+                        FinancialAccount.OTHER -> "Other"
+                        else -> null
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Payment method",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            derivedPaymentMethod ?: "Automatically set from the destination account",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (derivedPaymentMethod == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Payment method", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = { paymentMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(paymentMethod)
+                        }
+                        DropdownMenu(expanded = paymentMenuExpanded, onDismissRequest = { paymentMenuExpanded = false }) {
+                            paymentMethods.forEach { method ->
+                                DropdownMenuItem(text = { Text(method) }, onClick = {
+                                    paymentMethod = method
+                                    paymentMenuExpanded = false
+                                })
+                            }
                         }
                     }
                 }
@@ -585,7 +611,15 @@ fun TransactionEntryScreen(
                     parseMinorUnits(amount) ?: 0L,
                     category,
                     description,
-                    paymentMethod,
+                    if (isIncome) {
+                        when (accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.type) {
+                            FinancialAccount.BANK -> "Bank"
+                            FinancialAccount.MPESA -> "M-Pesa"
+                            FinancialAccount.CASH -> "Cash"
+                            FinancialAccount.OTHER -> "Other"
+                            else -> paymentMethod
+                        }
+                    } else paymentMethod,
                     dateEpochMillis,
                     selectedAllowanceId,
                     selectedAccountId
