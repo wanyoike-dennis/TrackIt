@@ -263,7 +263,7 @@ fun BudgetScreen(
                     },
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_wallet, null, size = 18.dp)
+                    TrackItIcon(R.drawable.ic_lucide_chart_pie, null, size = 18.dp)
                     Text(" Add")
                 }
             }
