@@ -127,14 +127,14 @@ private fun IncomeScheduleCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
                     "KES $amount",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
@@ -149,7 +149,7 @@ private fun IncomeScheduleCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    Text("Status:", style = MaterialTheme.typography.bodyMedium,
+                    Text("Status:", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         if (item.active) "ACTIVE" else "PAUSED",
@@ -159,7 +159,7 @@ private fun IncomeScheduleCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Switch(checked = item.active, onCheckedChange = onSetActive)
+                Switch(checked = item.active, onCheckedChange = onSetActive, modifier = Modifier.padding(vertical = 0.dp))
             }
 
             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -167,7 +167,7 @@ private fun IncomeScheduleCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Frequency", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(frequency, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(frequency, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Next payday", style = MaterialTheme.typography.bodyMedium,
@@ -184,7 +184,7 @@ private fun IncomeScheduleCard(
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box {
-                    IconButton(onClick = { actionsExpanded = true }) {
+                    IconButton(onClick = { actionsExpanded = true }, modifier = Modifier.padding(0.dp)) {
                         Text("⋮", style = MaterialTheme.typography.titleLarge)
                     }
                     DropdownMenu(
