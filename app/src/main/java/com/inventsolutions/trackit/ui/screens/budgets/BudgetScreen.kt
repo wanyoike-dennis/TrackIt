@@ -24,6 +24,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -472,6 +475,41 @@ fun BudgetScreen(
                                 Text(budget.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(if (budget.budgetType == MonthlyBudget.RECURRING) "Daily allowance plan" else "Monthly spending plan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            var optionsExpanded by remember(budget.id) { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { optionsExpanded = true }) {
+                                    Text(
+                                        "⋯",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = optionsExpanded,
+                                    onDismissRequest = { optionsExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit budget") },
+                                        onClick = {
+                                            optionsExpanded = false
+                                            isSavingsForm = false
+                                            editingBudgetId = budget.id
+                                            category = budget.category
+                                            amount = (budget.limitMinor / 100.0).toString()
+                                            budgetType = budget.budgetType
+                                            validation = null
+                                            showBudgetForm = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete budget", color = MaterialTheme.colorScheme.error) },
+                                        onClick = {
+                                            optionsExpanded = false
+                                            onDeleteBudget(budget.id)
+                                        }
+                                    )
+                                }
+                            }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(statusText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor)
                                 Text(percent.toString() + "%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = statusColor)
@@ -503,24 +541,6 @@ fun BudgetScreen(
                                     Text(formatKes(todaySpent), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(if (dailyExceeded) formatKes(todaySpent - dailyLimit) + " over" else formatKes((dailyLimit - todaySpent).coerceAtLeast(0L)) + " left", style = MaterialTheme.typography.labelSmall, color = if (dailyExceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                                 }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = {
-                                isSavingsForm = false
-                                editingBudgetId = budget.id
-                                category = budget.category
-                                amount = (budget.limitMinor / 100.0).toString()
-                                budgetType = budget.budgetType
-                                validation = null
-                                showBudgetForm = true
-                            }) {
-                                TrackItIcon(R.drawable.ic_lucide_edit, null, size = 18.dp)
-                                Text("Edit")
-                            }
-                            TextButton(onClick = { onDeleteBudget(budget.id) }) {
-                                TrackItIcon(R.drawable.ic_lucide_trash, null, tint = MaterialTheme.colorScheme.error, size = 18.dp)
-                                Text("Delete", color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
