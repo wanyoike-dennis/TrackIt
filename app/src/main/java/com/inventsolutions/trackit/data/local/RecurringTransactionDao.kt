@@ -14,6 +14,9 @@ interface RecurringTransactionDao {
     @Query("SELECT * FROM recurring_transactions WHERE active = 1 AND nextRunEpochMillis <= :nowMillis ORDER BY nextRunEpochMillis ASC")
     suspend fun due(nowMillis: Long): List<RecurringTransaction>
 
+    @Query("SELECT MIN(nextRunEpochMillis) FROM recurring_transactions WHERE active = 1")
+    suspend fun nextDueEpochMillis(): Long?
+
     @Insert
     suspend fun insert(item: RecurringTransaction): Long
 
