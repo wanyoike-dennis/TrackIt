@@ -173,8 +173,9 @@ fun ReportScreen(
     val savingsGoals = financialRecords.filter { it.type == FinancialRecord.SAVINGS_GOAL }
     val savingsAccounts = financialRecords.filter { it.type == FinancialRecord.SAVINGS_ACCOUNT }
     val totalSaved = (savingsGoals + savingsAccounts).sumOf { it.currentMinor }.coerceAtLeast(0L)
+    val goalSavingsTotal = savingsGoals.sumOf { it.currentMinor }.coerceAtLeast(0L)
     val savingsTarget = savingsGoals.sumOf { it.targetMinor }.coerceAtLeast(0L)
-    val savingsProgress = if (savingsTarget > 0L) (totalSaved.toFloat() / savingsTarget).coerceIn(0f, 1f) else 0f
+    val savingsProgress = if (savingsTarget > 0L) (goalSavingsTotal.toFloat() / savingsTarget).coerceIn(0f, 1f) else 0f
     val personalDebts = financialRecords.filter { it.type == FinancialRecord.DEBT_I_OWE }
     val debtsOwedToMe = financialRecords.filter { it.type == FinancialRecord.DEBT_OWED_TO_ME }
     val personalDebtRepaid = personalDebts.sumOf { it.currentMinor }.coerceAtLeast(0L)
@@ -381,10 +382,10 @@ fun ReportScreen(
                                 progress = { savingsProgress },
                                 modifier = Modifier.fillMaxWidth().height(8.dp)
                             )
-                            Text("${(savingsProgress * 100).toInt()}% of savings targets",
+                            Text("${(savingsProgress * 100).toInt()}% of goal savings targets",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ReportSummaryRow("Remaining to targets", (savingsTarget - totalSaved).coerceAtLeast(0L))
+                            ReportSummaryRow("Remaining for goals", (savingsTarget - goalSavingsTotal).coerceAtLeast(0L))
                         } else {
                             Text("Create a savings goal to track progress against a target.",
                                 style = MaterialTheme.typography.bodySmall,
