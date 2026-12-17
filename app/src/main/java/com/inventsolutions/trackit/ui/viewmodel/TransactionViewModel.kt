@@ -551,7 +551,9 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         if (category.isBlank() || limitMinor <= 0L) return
         viewModelScope.launch {
             try {
-                categoryRepository.ensureCategory(category)
+                if (budgetType != MonthlyBudget.SAVINGS_ALLOCATION) {
+                    categoryRepository.ensureCategory(category)
+                }
                 budgetRepository.save(
                     MonthlyBudget(
                         monthKey = monthKey,
