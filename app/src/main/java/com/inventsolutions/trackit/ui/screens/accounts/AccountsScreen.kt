@@ -198,7 +198,7 @@ private fun AccountActivityCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
-                    TrackItIcon(icon, null, tint = movementColor, size = 21.dp)
+                    TrackItIcon(icon, null, tint = movementColor, size = 24.dp)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -328,7 +328,7 @@ fun AccountsScreen(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary, size = 20.dp)
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary, size = 23.dp)
                     Text("Add account")
                 }
                 OutlinedButton(
