@@ -51,6 +51,7 @@ fun ProfileScreen(
     accounts: List<FinancialAccount>,
     recurringTransactions: List<RecurringTransaction>,
     onAddPayday: (String, Long, String, Long, Long, String) -> Unit,
+    onUpdatePayday: (RecurringTransaction) -> Unit,
     onSetPaydayActive: (RecurringTransaction, Boolean) -> Unit,
     onDeletePayday: (Long) -> Unit,
     smsImportContent: @Composable (onClose: () -> Unit) -> Unit
@@ -214,6 +215,7 @@ fun ProfileScreen(
                     accounts = accounts,
                     schedules = recurringTransactions,
                     onAdd = onAddPayday,
+                    onUpdate = onUpdatePayday,
                     onSetActive = onSetPaydayActive,
                     onDelete = onDeletePayday
                 )
