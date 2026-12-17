@@ -49,7 +49,7 @@ fun PaydayAutomationScreen(
 ) {
     val incomeSchedules = schedules.filter { it.type == MoneyTransaction.INCOME }
     var editingSchedule by remember { mutableStateOf<RecurringTransaction?>(null) }
-    var showForm by remember { mutableStateOf(incomeSchedules.isEmpty()) }
+    var showForm by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<RecurringTransaction?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -68,7 +68,7 @@ fun PaydayAutomationScreen(
                 Text("＋ Add income")
             }
         }
-        if (showForm) {
+        if (incomeSchedules.isEmpty() || showForm) {
             PaydayIncomeForm(
                 accounts = accounts,
                 initial = editingSchedule,
