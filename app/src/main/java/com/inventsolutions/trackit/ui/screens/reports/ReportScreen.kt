@@ -170,6 +170,19 @@ fun ReportScreen(
     val net = income - expenses -
         currentCashEntries.filter { it.entryType == FinancialRecordEntry.CONTRIBUTION || it.entryType == FinancialRecordEntry.REPAYMENT }.sumOf { it.amountMinor } +
         currentCashEntries.filter { it.entryType == FinancialRecordEntry.COLLECTION || it.entryType == FinancialRecordEntry.WITHDRAWAL }.sumOf { it.amountMinor }
+    val savingsGoals = financialRecords.filter { it.type == FinancialRecord.SAVINGS_GOAL }
+    val savingsAccounts = financialRecords.filter { it.type == FinancialRecord.SAVINGS_ACCOUNT }
+    val totalSaved = (savingsGoals + savingsAccounts).sumOf { it.currentMinor }.coerceAtLeast(0L)
+    val savingsTarget = savingsGoals.sumOf { it.targetMinor }.coerceAtLeast(0L)
+    val savingsProgress = if (savingsTarget > 0L) (totalSaved.toFloat() / savingsTarget).coerceIn(0f, 1f) else 0f
+    val personalDebts = financialRecords.filter { it.type == FinancialRecord.DEBT_I_OWE }
+    val debtsOwedToMe = financialRecords.filter { it.type == FinancialRecord.DEBT_OWED_TO_ME }
+    val personalDebtRepaid = personalDebts.sumOf { it.currentMinor }.coerceAtLeast(0L)
+    val personalDebtOutstanding = personalDebts.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+    val fulizaOutstanding = financialRecords.firstOrNull { it.type == FinancialRecord.FULIZA_FACILITY }?.currentMinor?.coerceAtLeast(0L) ?: 0L
+    val totalDebtOutstanding = personalDebtOutstanding + fulizaOutstanding
+    val totalOwedToMe = debtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+
     val allowancePlans = financialRecords.filter { it.type == FinancialRecord.ALLOWANCE }
     val allowanceLimitTotal = allowancePlans.sumOf { it.targetMinor }
     val allowanceSpentTotal = allowancePlans.sumOf { it.currentMinor }
@@ -348,6 +361,50 @@ fun ReportScreen(
             }
             }
         }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Savings & debt progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                        ReportSummaryRow("Total saved", totalSaved)
+                        ReportSummaryRow("Savings goal targets", savingsTarget)
+                        if (savingsTarget > 0L) {
+                            LinearProgressIndicator(
+                                progress = { savingsProgress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp)
+                            )
+                            Text("${(savingsProgress * 100).toInt()}% of savings targets",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ReportSummaryRow("Remaining to targets", (savingsTarget - totalSaved).coerceAtLeast(0L))
+                        } else {
+                            Text("Create a savings goal to track progress against a target.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("DEBT", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                        ReportSummaryRow("Personal debt repaid", personalDebtRepaid)
+                        ReportSummaryRow("Personal debt outstanding", personalDebtOutstanding)
+                        ReportSummaryRow("Fuliza outstanding", fulizaOutstanding)
+                        ReportSummaryRow("Total debt outstanding", totalDebtOutstanding)
+                        if (debtsOwedToMe.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ReportSummaryRow("Money owed to you", totalOwedToMe)
+                        }
+                    }
+                }
+            }
+        }
         if (allowancePlans.isNotEmpty()) {
             item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
@@ -384,6 +441,20 @@ fun ReportScreen(
         }
     }
 
+}
+
+
+@Composable
+private fun ReportSummaryRow(label: String, value: Long) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(reportKes(value), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
