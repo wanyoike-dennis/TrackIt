@@ -28,7 +28,7 @@ fun AppearanceScreen(
     Column(
         modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (!embedded) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -44,12 +44,6 @@ fun AppearanceScreen(
                     )
                 }
             }
-        } else {
-            Text(
-                "Choose how TrackIt looks on this device",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         Row(
@@ -66,11 +60,6 @@ fun AppearanceScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    "Use a darker interface across TrackIt",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Switch(
                 checked = selectedMode == "dark",
@@ -80,10 +69,5 @@ fun AppearanceScreen(
             )
         }
 
-        Text(
-            "Your choice is saved automatically.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
