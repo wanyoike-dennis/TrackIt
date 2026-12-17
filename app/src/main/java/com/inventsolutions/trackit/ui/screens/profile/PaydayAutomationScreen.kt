@@ -32,7 +32,7 @@ import java.util.Calendar
 fun PaydayAutomationScreen(
     accounts: List<FinancialAccount>,
     schedules: List<RecurringTransaction>,
-    onAdd: (String, Long, String, Long, Long) -> Unit,
+    onAdd: (String, Long, String, Long, Long, String) -> Unit,
     onSetActive: (RecurringTransaction, Boolean) -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -105,7 +105,7 @@ fun PaydayAutomationScreen(
                         FinancialAccount.CASH -> "Cash"
                         else -> "Other"
                     }
-                    onAdd(title.trim(), value * 100L, frequency, calendar.timeInMillis, selectedAccountId!!)
+                    onAdd(title.trim(), value * 100L, frequency, calendar.timeInMillis, selectedAccountId!!, method)
                     savedMessage = "Payday schedule saved."
                 } else savedMessage = "Enable automation and enter a valid name, amount, payday and account."
             },
