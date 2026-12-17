@@ -690,7 +690,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -735,6 +735,33 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             available = availableBalance,
                             monthlyNet = monthlyRemaining
                         )
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionTitle("Quick actions", "What would you like to do?")
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                QuickAction("income", "Add income", TrackItEmeraldTint, TrackItEmerald,
+                                    Modifier.weight(1f)) {
+                                    viewModel.clearError()
+                                    entryType = MoneyTransaction.INCOME
+                                }
+                                QuickAction("expense", "Add expense", TrackItExpenseTintLight, TrackItExpense,
+                                    Modifier.weight(1f)) {
+                                    viewModel.clearError()
+                                    entryType = MoneyTransaction.EXPENSE
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                QuickAction("budget", "Budgets", MaterialTheme.colorScheme.secondaryContainer,
+                                    MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f)) {
+                                    selectedTab = "Budgets"
+                                }
+                                QuickAction("savings", "Savings & debts", TrackItAmberTint, TrackItAmber,
+                                    Modifier.weight(1f)) {
+                                    selectedTab = "Money"
+                                }
+                            }
+                        }
                     }
                     item {
                         Row(
@@ -1012,33 +1039,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                         Text("• $alert", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                                     }
                                     TextButton(onClick = { selectedTab = "Budgets" }) { Text("Review budgets") }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionTitle("Quick actions", "What would you like to do?")
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                QuickAction("income", "Add income", TrackItEmeraldTint, TrackItEmerald,
-                                    Modifier.weight(1f)) {
-                                    viewModel.clearError()
-                                    entryType = MoneyTransaction.INCOME
-                                }
-                                QuickAction("expense", "Add expense", TrackItExpenseTintLight, TrackItExpense,
-                                    Modifier.weight(1f)) {
-                                    viewModel.clearError()
-                                    entryType = MoneyTransaction.EXPENSE
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                QuickAction("budget", "Budgets", MaterialTheme.colorScheme.secondaryContainer,
-                                    MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f)) {
-                                    selectedTab = "Budgets"
-                                }
-                                QuickAction("savings", "Savings & debts", TrackItAmberTint, TrackItAmber,
-                                    Modifier.weight(1f)) {
-                                    selectedTab = "Money"
                                 }
                             }
                         }
@@ -1656,23 +1656,31 @@ private fun QuickAction(
 ) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(tint),
-                contentAlignment = Alignment.Center) {
-                DashboardGlyph(symbol, accent, Modifier.size(28.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tint),
+                contentAlignment = Alignment.Center
+            ) {
+                DashboardGlyph(symbol, accent, Modifier.size(22.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-                Text("↗", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge)
-            }
+            Text(
+                title,
+                Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleLarge)
         }
     }
 }
