@@ -156,10 +156,10 @@ fun MpesaSmsSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("SMS transaction import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Detect confirmations and review them before saving.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = onBack) { Text("Back to profile") }
+            OutlinedButton(onClick = onBack) { Text("Back to settings") }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
