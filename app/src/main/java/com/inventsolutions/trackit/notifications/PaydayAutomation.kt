@@ -51,6 +51,7 @@ object PaydayAutomation {
                                     add(Calendar.MONTH, 1)
                                     set(Calendar.DAY_OF_MONTH, day.coerceAtMost(getActualMaximum(Calendar.DAY_OF_MONTH)))
                                 }
+                                else -> add(Calendar.MONTH, 1)
                             }
                         } while (timeInMillis <= now)
                     }.timeInMillis
