@@ -331,27 +331,38 @@ fun ReportScreen(
                 }
             }
             item {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        ReportDonutChart(
-                            values = categorySpending.map { it.amount },
-                            colors = reportChartColors(),
-                            modifier = Modifier.size(210.dp)
-                        )
-                    }
-                    val chartColors = reportChartColors()
-                    categorySpending.forEachIndexed { index, category ->
-                        val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Canvas(Modifier.size(10.dp)) {
-                                drawCircle(chartColors[index % chartColors.size])
-                            }
-                            Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("Category breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(reportKes(category.amount), style = MaterialTheme.typography.bodyMedium,
+                            Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            ReportDonutChart(
+                                values = categorySpending.map { it.amount },
+                                colors = reportChartColors(),
+                                modifier = Modifier.size(210.dp)
+                            )
+                        }
+                        val chartColors = reportChartColors()
+                        categorySpending.forEachIndexed { index, category ->
+                            val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Canvas(Modifier.size(10.dp)) {
+                                    drawCircle(chartColors[index % chartColors.size])
+                                }
+                                Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(reportKes(category.amount), style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
