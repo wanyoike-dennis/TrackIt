@@ -525,29 +525,29 @@ private fun ReportMonthlyBarChart(
     expenseColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier) {
-        val maxValue = months.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
-        val bottom = size.height - 28.dp.toPx()
-        val top = 10.dp.toPx()
-        val chartHeight = (bottom - top).coerceAtLeast(1f)
-        val slot = size.width / months.size.coerceAtLeast(1)
-        val barWidth = (slot * 0.25f).coerceAtMost(18.dp.toPx())
-        months.forEachIndexed { index, month ->
-            val center = slot * (index + 0.5f)
-            val incomeHeight = chartHeight * (month.second.toFloat() / maxValue.toFloat())
-            val expenseHeight = chartHeight * (month.third.toFloat() / maxValue.toFloat())
-            drawRoundRect(incomeColor, Offset(center - barWidth - 2.dp.toPx(), bottom - incomeHeight),
-                Size(barWidth, incomeHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-            drawRoundRect(expenseColor, Offset(center + 2.dp.toPx(), bottom - expenseHeight),
-                Size(barWidth, expenseHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-            drawContext.canvas.nativeCanvas.drawText(month.first,
-                center, size.height - 4.dp.toPx(),
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = labelColor.toArgb()
-                    textSize = 11.sp.toPx()
-                    textAlign = android.graphics.Paint.Align.CENTER
-                })
+    val labels = months.map { it.first }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+            val maxValue = months.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
+            val bottom = size.height - 4.dp.toPx()
+            val slot = size.width / months.size.coerceAtLeast(1)
+            val barWidth = (slot * 0.25f).coerceAtMost(18.dp.toPx())
+            months.forEachIndexed { index, month ->
+                val center = slot * (index + 0.5f)
+                val incomeHeight = bottom * (month.second.toFloat() / maxValue.toFloat())
+                val expenseHeight = bottom * (month.third.toFloat() / maxValue.toFloat())
+                drawRoundRect(incomeColor, Offset(center - barWidth - 2.dp.toPx(), bottom - incomeHeight),
+                    Size(barWidth, incomeHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                drawRoundRect(expenseColor, Offset(center + 2.dp.toPx(), bottom - expenseHeight),
+                    Size(barWidth, expenseHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEach { label ->
+                Text(label, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -558,10 +558,11 @@ private fun ReportProgressRing(
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
     Canvas(modifier) {
         val stroke = 10.dp.toPx()
         val inset = stroke / 2f
-        drawArc(MaterialTheme.colorScheme.surfaceVariant, -90f, 360f, false,
+        drawArc(trackColor, -90f, 360f, false,
             Offset(inset, inset), Size(size.width - stroke, size.height - stroke),
             style = Stroke(stroke, cap = StrokeCap.Round))
         drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false,
@@ -573,11 +574,13 @@ private fun ReportProgressRing(
 @Composable
 private fun ReportStackedDebtBar(repaid: Long, outstanding: Long, modifier: Modifier = Modifier) {
     val total = (repaid + outstanding).coerceAtLeast(1L)
+    val repaidColor = MaterialTheme.colorScheme.primary
+    val outstandingColor = MaterialTheme.colorScheme.error
     Canvas(modifier) {
         val repaidWidth = size.width * (repaid.toFloat() / total.toFloat())
-        drawRoundRect(MaterialTheme.colorScheme.error, size = size,
+        drawRoundRect(outstandingColor, size = size,
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
-        if (repaidWidth > 0f) drawRoundRect(MaterialTheme.colorScheme.primary,
+        if (repaidWidth > 0f) drawRoundRect(repaidColor,
             size = Size(repaidWidth, size.height),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
     }
