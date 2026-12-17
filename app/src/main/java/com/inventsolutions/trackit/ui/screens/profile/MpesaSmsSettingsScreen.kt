@@ -75,7 +75,8 @@ fun MpesaSmsSettingsScreen(
         accountId: Long?
     ) -> Boolean,
     onApprovePendingTransfer: suspend (pendingId: Long, fromAccountId: Long, toAccountId: Long, amountMinor: Long, dateEpochMillis: Long, note: String) -> Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val database = remember { TrackItDatabase.getInstance(context) }
@@ -152,14 +153,17 @@ fun MpesaSmsSettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (!embedded) {
+                Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
             Text("Detect confirmations and review them before saving.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = onBack) { Text("Back to settings") }
+            if (!embedded) OutlinedButton(onClick = onBack) { Text("Back to settings") }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
