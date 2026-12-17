@@ -128,16 +128,11 @@ fun FinancialPlansScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("MONEY PLANS", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("Give your money a purpose.", style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold)
-                    Text("Small steps. Clear progress. Less money stress.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            Text(
+                "Money",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         item {
@@ -240,7 +235,13 @@ fun FinancialPlansScreen(
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 FinanceTab("Debts", R.drawable.ic_lucide_repeat, section == FinanceSection.DEBTS, Modifier.weight(1f)) { section = FinanceSection.DEBTS }
                 FinanceTab("Savings", R.drawable.ic_lucide_piggy_bank, section == FinanceSection.SAVINGS, Modifier.weight(1f)) { section = FinanceSection.SAVINGS }
                 FinanceTab("Allowance", R.drawable.ic_lucide_dollar_sign, section == FinanceSection.ALLOWANCE, Modifier.weight(1f)) { section = FinanceSection.ALLOWANCE }
@@ -252,19 +253,11 @@ fun FinancialPlansScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         when (section) {
-                            FinanceSection.DEBTS -> "Debt tracker"
+                            FinanceSection.DEBTS -> "Your debts"
                             FinanceSection.SAVINGS -> "Your savings"
-                            FinanceSection.ALLOWANCE -> "Spending limits"
+                            FinanceSection.ALLOWANCE -> "Your allowances"
                         },
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        when (section) {
-                            FinanceSection.DEBTS -> "Know what is coming in and what must go out."
-                            FinanceSection.SAVINGS -> "Save freely or work towards a specific goal."
-                            FinanceSection.ALLOWANCE -> "A limit, not extra money. Record each purchase here or as an expense—never both."
-                        },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Button(
@@ -1130,24 +1123,24 @@ private fun AccountMovementSelector(
 
 @Composable
 private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier,
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-        ),
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.surface
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            TrackItIcon(iconRes, null, size = 26.dp, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
