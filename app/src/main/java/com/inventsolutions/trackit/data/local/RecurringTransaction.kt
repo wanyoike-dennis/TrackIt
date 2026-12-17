@@ -24,6 +24,7 @@ data class RecurringTransaction(
 ) {
     companion object {
         const val WEEKLY = "WEEKLY"
+        const val BIWEEKLY = "BIWEEKLY"
         const val MONTHLY = "MONTHLY"
     }
 }
