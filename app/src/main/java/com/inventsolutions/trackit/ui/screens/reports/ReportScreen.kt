@@ -3,6 +3,13 @@ package com.inventsolutions.trackit.ui.screens.reports
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -301,21 +308,36 @@ fun ReportScreen(
                 }
             }
         }
-        if (categorySpending.isEmpty()) {
-            item { Text("No spending recorded for this period.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(categorySpending, key = { it.name }) { category ->
-                val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        item {
+            if (categorySpending.isEmpty()) {
+                Text("No spending recorded for this period.", modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(category.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Text(reportKes(category.amount), fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            ReportDonutChart(
+                                values = categorySpending.map { it.amount },
+                                colors = reportChartColors(),
+                                modifier = Modifier.size(184.dp)
+                            )
                         }
-                        LinearProgressIndicator(progress = { share.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp))
-                        Text("${(share * 100).toInt()}% of spending", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        categorySpending.forEachIndexed { index, category ->
+                            val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Canvas(Modifier.size(10.dp)) {
+                                    drawCircle(reportChartColors()[index % reportChartColors().size])
+                                }
+                                Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(reportKes(category.amount), style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
@@ -331,15 +353,16 @@ fun ReportScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val maxValue = monthTrends.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
-                    monthTrends.forEach { month ->
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(month.first, style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ReportTrendBar("Income", month.second, maxValue, MaterialTheme.colorScheme.primary)
-                            ReportTrendBar("Expenses", month.third, maxValue, MaterialTheme.colorScheme.tertiary)
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ReportChartLegend("Income", MaterialTheme.colorScheme.primary)
+                        ReportChartLegend("Expenses", MaterialTheme.colorScheme.tertiary)
                     }
+                    ReportMonthlyBarChart(
+                        months = monthTrends,
+                        incomeColor = MaterialTheme.colorScheme.primary,
+                        expenseColor = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                    )
                 }
             }
             }
@@ -378,13 +401,23 @@ fun ReportScreen(
                         ReportSummaryRow("Total saved", totalSaved)
                         ReportSummaryRow("Savings goal targets", savingsTarget)
                         if (savingsTarget > 0L) {
-                            LinearProgressIndicator(
-                                progress = { savingsProgress },
-                                modifier = Modifier.fillMaxWidth().height(8.dp)
-                            )
-                            Text("${(savingsProgress * 100).toInt()}% of goal savings targets",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                ReportProgressRing(
+                                    progress = savingsProgress,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(104.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("${(savingsProgress * 100).toInt()}% complete",
+                                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text("Across your savings goals",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(reportKes((savingsTarget - goalSavingsTotal).coerceAtLeast(0L)) + " to go",
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                             ReportSummaryRow("Remaining for goals", (savingsTarget - goalSavingsTotal).coerceAtLeast(0L))
                         } else {
                             Text("Create a savings goal to track progress against a target.",
@@ -396,6 +429,17 @@ fun ReportScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         ReportSummaryRow("Personal debt repaid", personalDebtRepaid)
                         ReportSummaryRow("Personal debt outstanding", personalDebtOutstanding)
+                        if (personalDebtRepaid + personalDebtOutstanding > 0L) {
+                            ReportStackedDebtBar(
+                                repaid = personalDebtRepaid,
+                                outstanding = personalDebtOutstanding,
+                                modifier = Modifier.fillMaxWidth().height(14.dp)
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                ReportChartLegend("Repaid", MaterialTheme.colorScheme.primary)
+                                ReportChartLegend("Outstanding", MaterialTheme.colorScheme.error)
+                            }
+                        }
                         ReportSummaryRow("Fuliza outstanding", fulizaOutstanding)
                         ReportSummaryRow("Total debt outstanding", totalDebtOutstanding)
                         if (debtsOwedToMe.isNotEmpty()) {
@@ -444,6 +488,108 @@ fun ReportScreen(
 
 }
 
+
+@Composable
+private fun reportChartColors(): List<androidx.compose.ui.graphics.Color> {
+    val scheme = MaterialTheme.colorScheme
+    return listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.error,
+        scheme.primary.copy(alpha = 0.62f), scheme.tertiary.copy(alpha = 0.62f))
+}
+
+@Composable
+private fun ReportDonutChart(
+    values: List<Long>,
+    colors: List<androidx.compose.ui.graphics.Color>,
+    modifier: Modifier = Modifier
+) {
+    val total = values.sum().coerceAtLeast(1L)
+    Canvas(modifier) {
+        var start = -90f
+        values.forEachIndexed { index, value ->
+            val sweep = (value.toFloat() / total.toFloat()) * 360f
+            if (sweep > 0f) {
+                drawArc(color = colors[index % colors.size], startAngle = start, sweepAngle = sweep,
+                    useCenter = false, topLeft = Offset(12.dp.toPx(), 12.dp.toPx()),
+                    size = Size(size.width - 24.dp.toPx(), size.height - 24.dp.toPx()),
+                    style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Butt))
+                start += sweep
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportMonthlyBarChart(
+    months: List<Triple<String, Long, Long>>,
+    incomeColor: androidx.compose.ui.graphics.Color,
+    expenseColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(modifier) {
+        val maxValue = months.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
+        val bottom = size.height - 28.dp.toPx()
+        val top = 10.dp.toPx()
+        val chartHeight = (bottom - top).coerceAtLeast(1f)
+        val slot = size.width / months.size.coerceAtLeast(1)
+        val barWidth = (slot * 0.25f).coerceAtMost(18.dp.toPx())
+        months.forEachIndexed { index, month ->
+            val center = slot * (index + 0.5f)
+            val incomeHeight = chartHeight * (month.second.toFloat() / maxValue.toFloat())
+            val expenseHeight = chartHeight * (month.third.toFloat() / maxValue.toFloat())
+            drawRoundRect(incomeColor, Offset(center - barWidth - 2.dp.toPx(), bottom - incomeHeight),
+                Size(barWidth, incomeHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            drawRoundRect(expenseColor, Offset(center + 2.dp.toPx(), bottom - expenseHeight),
+                Size(barWidth, expenseHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            drawContext.canvas.nativeCanvas.drawText(month.first,
+                center, size.height - 4.dp.toPx(),
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = labelColor.toArgb()
+                    textSize = 11.sp.toPx()
+                    textAlign = android.graphics.Paint.Align.CENTER
+                })
+        }
+    }
+}
+
+@Composable
+private fun ReportProgressRing(
+    progress: Float,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier) {
+        val stroke = 10.dp.toPx()
+        val inset = stroke / 2f
+        drawArc(MaterialTheme.colorScheme.surfaceVariant, -90f, 360f, false,
+            Offset(inset, inset), Size(size.width - stroke, size.height - stroke),
+            style = Stroke(stroke, cap = StrokeCap.Round))
+        drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false,
+            Offset(inset, inset), Size(size.width - stroke, size.height - stroke),
+            style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+private fun ReportStackedDebtBar(repaid: Long, outstanding: Long, modifier: Modifier = Modifier) {
+    val total = (repaid + outstanding).coerceAtLeast(1L)
+    Canvas(modifier) {
+        val repaidWidth = size.width * (repaid.toFloat() / total.toFloat())
+        drawRoundRect(MaterialTheme.colorScheme.error, size = size,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+        if (repaidWidth > 0f) drawRoundRect(MaterialTheme.colorScheme.primary,
+            size = Size(repaidWidth, size.height),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+    }
+}
+
+@Composable
+private fun ReportChartLegend(label: String, color: androidx.compose.ui.graphics.Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(9.dp)) { drawCircle(color) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 @Composable
 private fun ReportSummaryRow(label: String, value: Long) {
