@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
+import com.inventsolutions.trackit.data.local.FinancialAccount
+import com.inventsolutions.trackit.data.local.RecurringTransaction
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
 
@@ -46,6 +48,11 @@ fun ProfileScreen(
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
     onBack: () -> Unit,
+    accounts: List<FinancialAccount>,
+    recurringTransactions: List<RecurringTransaction>,
+    onAddPayday: (String, Long, String, Long, Long, String) -> Unit,
+    onSetPaydayActive: (RecurringTransaction, Boolean) -> Unit,
+    onDeletePayday: (Long) -> Unit,
     smsImportContent: @Composable (onClose: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
@@ -196,6 +203,22 @@ fun ProfileScreen(
         }
 
         SettingsSection(title = "FINANCIAL DATA") {
+            ExpandableSettingsRow(
+                title = "Payday Automation",
+                subtitle = "Automatically record expected salary or regular income",
+                icon = { Text("↻", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                expanded = expandedSection == "payday",
+                onClick = { expandedSection = if (expandedSection == "payday") null else "payday" }
+            ) {
+                PaydayAutomationScreen(
+                    accounts = accounts,
+                    schedules = recurringTransactions,
+                    onAdd = onAddPayday,
+                    onSetActive = onSetPaydayActive,
+                    onDelete = onDeletePayday
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ExpandableSettingsRow(
                 title = "Backup & Restore",
                 subtitle = "Manage copies of your financial records",
