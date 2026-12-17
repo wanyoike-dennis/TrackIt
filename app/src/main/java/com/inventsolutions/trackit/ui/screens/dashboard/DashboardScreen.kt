@@ -59,13 +59,7 @@ import com.inventsolutions.trackit.data.local.MoneyTransaction
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiary
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiaryContainer
 import com.inventsolutions.trackit.ui.theme.TrackItBackgroundDark
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primary
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primaryContainer
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.error
-import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.errorContainer
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 import com.inventsolutions.trackit.ui.theme.TrackItNavyElevated
 import com.inventsolutions.trackit.ui.theme.TrackItNavySurface
