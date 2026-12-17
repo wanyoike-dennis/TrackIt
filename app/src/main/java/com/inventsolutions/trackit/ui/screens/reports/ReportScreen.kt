@@ -359,22 +359,24 @@ fun ReportScreen(
         }
         if (hasMonthlyTrendData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Income & expense trends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Monthly activity over the last six months.", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ReportChartLegend("Income", MaterialTheme.colorScheme.primary)
-                        ReportChartLegend("Expenses", MaterialTheme.colorScheme.tertiary)
+                Text("Income & expense trends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Monthly activity over the last six months.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ReportChartLegend("Income", MaterialTheme.colorScheme.primary)
+                            ReportChartLegend("Expenses", MaterialTheme.colorScheme.tertiary)
+                        }
+                        ReportMonthlyBarChart(
+                            months = monthTrends,
+                            incomeColor = MaterialTheme.colorScheme.primary,
+                            expenseColor = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.fillMaxWidth().height(230.dp)
+                        )
                     }
-                    ReportMonthlyBarChart(
-                        months = monthTrends,
-                        incomeColor = MaterialTheme.colorScheme.primary,
-                        expenseColor = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.fillMaxWidth().height(230.dp)
-                    )
                 }
             }
         }
@@ -400,7 +402,10 @@ fun ReportScreen(
         if (hasSavingsData || hasDebtData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Savings & debt progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hasSavingsData) {
                         Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
