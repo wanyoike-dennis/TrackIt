@@ -277,12 +277,14 @@ fun BudgetScreen(
                         TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 24.dp)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        val budgetRingTrack = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.13f)
+                        val budgetRingColor = if (totalSpent > totalLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                         Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val ring = size.minDimension * 0.105f
-                                drawArc(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.13f), -90f, 360f, false, style = Stroke(ring, cap = StrokeCap.Round))
+                                drawArc(budgetRingTrack, -90f, 360f, false, style = Stroke(ring, cap = StrokeCap.Round))
                                 if (totalLimit > 0L) drawArc(
-                                    if (totalSpent > totalLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    budgetRingColor,
                                     -90f, 360f * usedFraction, false, style = Stroke(ring, cap = StrokeCap.Round)
                                 )
                             }
@@ -360,11 +362,13 @@ fun BudgetScreen(
                         }) { Text(if (savingsPlan == null) "Set goal" else "Edit") }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        val savingsRingTrack = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                        val savingsRingColor = MaterialTheme.colorScheme.primary
                         Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val ring = size.minDimension * 0.12f
-                                drawArc(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f), -90f, 360f, false, style = Stroke(ring, cap = StrokeCap.Round))
-                                if (savingsPlan != null) drawArc(MaterialTheme.colorScheme.primary, -90f, 360f * savingsProgress, false, style = Stroke(ring, cap = StrokeCap.Round))
+                                drawArc(savingsRingTrack, -90f, 360f, false, style = Stroke(ring, cap = StrokeCap.Round))
+                                if (savingsPlan != null) drawArc(savingsRingColor, -90f, 360f * savingsProgress, false, style = Stroke(ring, cap = StrokeCap.Round))
                             }
                             Text((savingsProgress * 100).roundToInt().toString() + "%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
