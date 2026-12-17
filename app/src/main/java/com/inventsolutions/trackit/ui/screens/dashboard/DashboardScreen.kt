@@ -56,7 +56,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inventsolutions.trackit.data.local.MoneyTransaction
-import com.inventsolutions.trackit.data.local.TrackItDatabase
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
@@ -134,9 +133,12 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
     var selectedTab by remember { mutableStateOf("Home") }
     var mpesaReturnTab by remember { mutableStateOf("Home") }
-    val pendingMpesaTransactions by remember {
-        TrackItDatabase.getInstance(context).pendingMpesaTransactionDao().observeAll()
-    }.collectAsState(initial = emptyList())
+    val smsImportOnboardingPreferences = remember {
+        context.getSharedPreferences("trackit_sms_import_onboarding", android.content.Context.MODE_PRIVATE)
+    }
+    var showSmsImportIntroduction by remember {
+        mutableStateOf(!smsImportOnboardingPreferences.getBoolean("introduction_seen", false))
+    }
     var entryType by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf(false) }
     var noticeMessage by remember { mutableStateOf("") }
@@ -434,6 +436,42 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             category = "${transaction.category} · ${formatTransactionDate(transaction.dateEpochMillis)}",
             amount = (if (income) "+ " else "− ") + formatKes(transaction.amountMinor).removePrefix("KSh "),
             income = income
+        )
+    }
+
+    if (showSmsImportIntroduction) {
+        AlertDialog(
+            onDismissRequest = {
+                showSmsImportIntroduction = false
+                smsImportOnboardingPreferences.edit().putBoolean("introduction_seen", true).apply()
+            },
+            title = {
+                Text("Import bank & M-Pesa transactions", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "TrackIt can detect supported new bank and M-Pesa transaction messages and place them in a review queue. Nothing is added to your records until you approve it. Message processing happens on this device.\n\n" +
+                        "This is optional. You can enable it now or any time later in Profile → Data & Storage. SMS permission is requested only if you choose to enable import."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSmsImportIntroduction = false
+                    smsImportOnboardingPreferences.edit().putBoolean("introduction_seen", true).apply()
+                    mpesaReturnTab = "Home"
+                    selectedTab = "MpesaSms"
+                }) {
+                    Text("Set up import")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showSmsImportIntroduction = false
+                    smsImportOnboardingPreferences.edit().putBoolean("introduction_seen", true).apply()
+                }) {
+                    Text("Not now")
+                }
+            }
         )
     }
 
@@ -1039,75 +1077,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                         Text("• $alert", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                                     }
                                     TextButton(onClick = { selectedTab = "Budgets" }) { Text("Review budgets") }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                mpesaReturnTab = "Home"
-                                selectedTab = "MpesaSms"
-                            },
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_lucide_wallet),
-                                        contentDescription = "Bank and M-Pesa SMS",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(27.dp)
-                                    )
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        "Import bank & M-Pesa SMS",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    Text(
-                                        if (pendingMpesaTransactions.isNotEmpty())
-                                            "Review your detected transactions"
-                                        else
-                                            "Detect and review new bank and M-Pesa confirmations",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
-                                    )
-                                }
-                                if (pendingMpesaTransactions.isNotEmpty()) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
-                                    ) {
-                                        Text(
-                                            pendingMpesaTransactions.size.toString(),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        "Open  →",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
                                 }
                             }
                         }
