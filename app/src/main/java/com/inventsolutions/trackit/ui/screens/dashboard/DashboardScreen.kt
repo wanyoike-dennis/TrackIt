@@ -1640,8 +1640,8 @@ private fun TrackItNavigationIcon(
 ) {
     val iconRes = when (destination) {
         "Home" -> R.drawable.ic_lucide_house
-        "Activity" -> R.drawable.ic_lucide_clock
-        "Budgets" -> R.drawable.ic_lucide_receipt
+        "Activity" -> R.drawable.ic_lucide_activity
+        "Budgets" -> R.drawable.ic_lucide_chart_pie
         "Reports" -> R.drawable.ic_lucide_chart
         "Accounts" -> R.drawable.ic_lucide_landmark
         "Money" -> R.drawable.ic_lucide_wallet
@@ -1659,11 +1659,11 @@ private fun TrackItNavigationIcon(
 @Composable
 private fun DashboardGlyph(name: String, color: Color, modifier: Modifier = Modifier) {
     val iconRes = when (name) {
-        "income", "↗" -> R.drawable.ic_lucide_arrow_up_right
-        "expense", "↘" -> R.drawable.ic_lucide_arrow_down_right
+        "income", "↗" -> R.drawable.ic_lucide_trending_up
+        "expense", "↘" -> R.drawable.ic_lucide_trending_down
         "↙" -> R.drawable.ic_lucide_arrow_down_left
         "budget" -> R.drawable.ic_lucide_receipt
-        "savings" -> R.drawable.ic_lucide_wallet
+        "savings" -> R.drawable.ic_lucide_piggy_bank
         else -> R.drawable.ic_lucide_chart
     }
     TrackItIcon(
