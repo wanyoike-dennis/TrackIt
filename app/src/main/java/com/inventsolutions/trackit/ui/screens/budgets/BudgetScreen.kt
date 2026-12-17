@@ -56,6 +56,7 @@ fun BudgetScreen(
     monthLabel: String,
     budgets: List<MonthlyBudget>,
     monthlyIncome: Long,
+    monthlySavingsActual: Long,
     spendingByCategory: Map<String, Long>,
     spendingTodayByCategory: Map<String, Long>,
     onSaveBudget: (category: String, limitMinor: Long, budgetType: String) -> Unit,
@@ -68,10 +69,15 @@ fun BudgetScreen(
     var editingBudgetId by remember { mutableStateOf<Long?>(null) }
     var budgetType by remember { mutableStateOf(MonthlyBudget.ONE_TIME) }
     var showBudgetForm by remember { mutableStateOf(false) }
+    var isSavingsForm by remember { mutableStateOf(false) }
 
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
-    val totalLimit = budgets.sumOf { it.limitMinor }
-    val totalSpent = budgets.sumOf { spendingByCategory[it.category.lowercase(Locale.getDefault())] ?: 0L }
+    val savingsPlan = budgets.firstOrNull { it.budgetType == MonthlyBudget.SAVINGS_ALLOCATION }
+    val expenseBudgets = budgets.filter { it.budgetType != MonthlyBudget.SAVINGS_ALLOCATION }
+    val plannedSavings = savingsPlan?.limitMinor ?: 0L
+    val plannedAllocations = expenseBudgets.sumOf { it.limitMinor } + plannedSavings
+    val totalLimit = expenseBudgets.sumOf { it.limitMinor }
+    val totalSpent = expenseBudgets.sumOf { spendingByCategory[it.category.lowercase(Locale.getDefault())] ?: 0L }
     val totalRemaining = totalLimit - totalSpent
     val usedFraction = if (totalLimit > 0L) (totalSpent.toDouble() / totalLimit).coerceIn(0.0, 1.0).toFloat() else 0f
     val usedPercent = if (totalLimit > 0L) (totalSpent.toDouble() / totalLimit * 100).roundToInt() else 0
@@ -83,6 +89,7 @@ fun BudgetScreen(
         validation = null
         editingBudgetId = null
         budgetType = MonthlyBudget.ONE_TIME
+        isSavingsForm = false
     }
 
     fun saveBudget() {
@@ -92,13 +99,15 @@ fun BudgetScreen(
         } catch (_: Exception) {
             null
         }
+        val savedCategory = if (isSavingsForm) MonthlyBudget.SAVINGS_CATEGORY else category.trim()
+        val savedType = if (isSavingsForm) MonthlyBudget.SAVINGS_ALLOCATION else budgetType
         when {
-            category.isBlank() -> validation = "Enter a category."
-            budgets.any { it.id != editingBudgetId && it.category.equals(category.trim(), ignoreCase = true) } ->
+            savedCategory.isBlank() -> validation = "Enter a category."
+            budgets.any { it.id != editingBudgetId && it.category.equals(savedCategory, ignoreCase = true) } ->
                 validation = "A budget for this category already exists this month."
             minor == null || minor <= 0L -> validation = "Enter a valid amount greater than zero."
             else -> {
-                onSaveBudget(category.trim(), minor, budgetType)
+                onSaveBudget(savedCategory, minor, savedType)
                 closeForm()
             }
         }
@@ -117,37 +126,48 @@ fun BudgetScreen(
             onDismissRequest = { closeForm() },
             title = {
                 Text(
-                    if (editingBudgetId == null) "Add category budget" else "Edit category budget",
+                    when {
+                        isSavingsForm && editingBudgetId == null -> "Set savings plan"
+                        isSavingsForm -> "Edit savings plan"
+                        editingBudgetId == null -> "Add category budget"
+                        else -> "Edit category budget"
+                    },
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Set a monthly allocation and choose how you want to track spending.",
+                        if (isSavingsForm) {
+                            "Set how much you plan to save this month. Savings are tracked separately and are not counted as spending."
+                        } else {
+                            "Set a monthly allocation and choose how you want to track spending."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = category,
-                        onValueChange = { category = it; validation = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Category (e.g. Food)") },
-                        singleLine = true,
-                        readOnly = editingBudgetId != null
-                    )
-                    Text("Budget style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = budgetType == MonthlyBudget.ONE_TIME,
-                            onClick = { budgetType = MonthlyBudget.ONE_TIME; validation = null },
-                            label = { Text("One-time") }
+                    if (!isSavingsForm) {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = { category = it; validation = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Category (e.g. Food)") },
+                            singleLine = true,
+                            readOnly = editingBudgetId != null
                         )
-                        FilterChip(
-                            selected = budgetType == MonthlyBudget.RECURRING,
-                            onClick = { budgetType = MonthlyBudget.RECURRING; validation = null },
-                            label = { Text("Recurring") }
-                        )
+                        Text("Budget style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = budgetType == MonthlyBudget.ONE_TIME,
+                                onClick = { budgetType = MonthlyBudget.ONE_TIME; validation = null },
+                                label = { Text("One-time") }
+                            )
+                            FilterChip(
+                                selected = budgetType == MonthlyBudget.RECURRING,
+                                onClick = { budgetType = MonthlyBudget.RECURRING; validation = null },
+                                label = { Text("Recurring") }
+                            )
+                        }
                     }
                     OutlinedTextField(
                         value = amount,
@@ -161,7 +181,14 @@ fun BudgetScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (budgetType == MonthlyBudget.RECURRING) {
+                            if (isSavingsForm) {
+                                Text("Monthly savings target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Your actual progress comes from savings contributions minus withdrawals recorded this month. It does not affect expense totals.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (budgetType == MonthlyBudget.RECURRING) {
                                 Text(
                                     if (dailyMinor != null && dailyMinor > 0L) "Daily allowance · ${formatKes(dailyMinor)}"
                                     else "Daily allowance is calculated automatically",
@@ -194,7 +221,7 @@ fun BudgetScreen(
             },
             confirmButton = {
                 Button(onClick = { saveBudget() }) {
-                    Text(if (editingBudgetId == null) "Save budget" else "Update budget")
+                    Text(if (isSavingsForm) "Save savings plan" else if (editingBudgetId == null) "Save budget" else "Update budget")
                 }
             },
             dismissButton = {
@@ -250,7 +277,7 @@ fun BudgetScreen(
             }
         }
 
-        if (totalLimit > monthlyIncome) {
+        if (plannedAllocations > monthlyIncome) {
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -268,7 +295,7 @@ fun BudgetScreen(
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
-                            "Your category budgets are ${formatKes(totalLimit - monthlyIncome)} higher than your recorded income for $monthLabel.",
+                            "Your planned expenses and savings are ${formatKes(plannedAllocations - monthlyIncome)} higher than your recorded income for $monthLabel.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -292,12 +319,76 @@ fun BudgetScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
-                                formatKes(totalLimit),
+                                formatKes(plannedAllocations),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            val savingsProgress = if (plannedSavings > 0L) {
+                (monthlySavingsActual.coerceAtLeast(0L).toDouble() / plannedSavings).coerceIn(0.0, 1.0).toFloat()
+            } else 0f
+            val savingsRemaining = plannedSavings - monthlySavingsActual
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Savings plan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Separate from your expense budgets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Button(onClick = {
+                            isSavingsForm = true
+                            editingBudgetId = savingsPlan?.id
+                            category = MonthlyBudget.SAVINGS_CATEGORY
+                            amount = if (savingsPlan == null) "" else (savingsPlan.limitMinor / 100.0).toString()
+                            budgetType = MonthlyBudget.ONE_TIME
+                            validation = null
+                            showBudgetForm = true
+                        }) {
+                            Text(if (savingsPlan == null) "Set target" else "Edit target")
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (savingsPlan == null) "Not set" else formatKes(plannedSavings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Net saved this month", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatKes(monthlySavingsActual), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (savingsPlan != null) {
+                        LinearProgressIndicator(
+                            progress = { savingsProgress },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${(savingsProgress * 100).roundToInt()}% of target", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (savingsRemaining >= 0L) "${formatKes(savingsRemaining)} to go" else "${formatKes(-savingsRemaining)} above target",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (savingsRemaining < 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { onDeleteBudget(savingsPlan.id) }, modifier = Modifier.align(Alignment.End)) {
+                            Text("Remove savings plan", color = MaterialTheme.colorScheme.error)
+                        }
+                    } else {
+                        Text("Set a monthly target to compare it with your actual savings contributions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -383,7 +474,7 @@ fun BudgetScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Category budgets", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("${budgets.size} categories", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${expenseBudgets.size} categories", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(onClick = {
                     editingBudgetId = null
@@ -391,6 +482,7 @@ fun BudgetScreen(
                     amount = ""
                     validation = null
                     budgetType = MonthlyBudget.ONE_TIME
+                    isSavingsForm = false
                     showBudgetForm = true
                 }) {
                     Text("Add budget")
@@ -398,7 +490,7 @@ fun BudgetScreen(
             }
         }
 
-        if (budgets.isEmpty()) {
+        if (expenseBudgets.isEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -417,12 +509,12 @@ fun BudgetScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(onClick = { showBudgetForm = true }) { Text("Create first budget") }
+                        OutlinedButton(onClick = { isSavingsForm = false; showBudgetForm = true }) { Text("Create first budget") }
                     }
                 }
             }
         } else {
-            items(budgets, key = { it.id }) { budget ->
+            items(expenseBudgets, key = { it.id }) { budget ->
                 val categoryKey = budget.category.lowercase(Locale.getDefault())
                 val spent = spendingByCategory[categoryKey] ?: 0L
                 val remaining = budget.limitMinor - spent
@@ -523,6 +615,7 @@ fun BudgetScreen(
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = {
+                                isSavingsForm = false
                                 editingBudgetId = budget.id
                                 category = budget.category
                                 amount = (budget.limitMinor / 100.0).toString()
