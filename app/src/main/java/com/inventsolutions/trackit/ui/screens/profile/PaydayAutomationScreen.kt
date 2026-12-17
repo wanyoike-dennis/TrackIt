@@ -60,7 +60,7 @@ fun PaydayAutomationScreen(
         OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Expected amount (KES)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
         Text("Payment frequency", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(RecurringTransaction.WEEKLY to "Weekly", RecurringTransaction.MONTHLY to "Monthly").forEach { (value, label) ->
+            listOf(RecurringTransaction.WEEKLY to "Weekly", RecurringTransaction.BIWEEKLY to "Biweekly", RecurringTransaction.MONTHLY to "Monthly").forEach { (value, label) ->
                 Button(onClick = { frequency = value }) { Text(if (frequency == value) "✓ $label" else label) }
             }
         }
@@ -97,7 +97,7 @@ fun PaydayAutomationScreen(
                     val calendar = Calendar.getInstance().apply {
                         set(Calendar.DAY_OF_MONTH, day.coerceAtMost(getActualMaximum(Calendar.DAY_OF_MONTH)))
                         set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                        if (timeInMillis <= System.currentTimeMillis()) add(if (frequency == RecurringTransaction.WEEKLY) Calendar.DAY_OF_YEAR else Calendar.MONTH, if (frequency == RecurringTransaction.WEEKLY) 7 else 1)
+                        if (timeInMillis <= System.currentTimeMillis()) add(if (frequency == RecurringTransaction.MONTHLY) Calendar.MONTH else Calendar.DAY_OF_YEAR, when (frequency) { RecurringTransaction.WEEKLY -> 7; RecurringTransaction.BIWEEKLY -> 14; else -> 1 })
                     }
                     val method = when (selectedAccount?.type) {
                         FinancialAccount.BANK -> "Bank"
