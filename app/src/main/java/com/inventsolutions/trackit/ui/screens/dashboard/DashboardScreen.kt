@@ -57,6 +57,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inventsolutions.trackit.data.local.MoneyTransaction
+import com.inventsolutions.trackit.data.local.RecurringTransaction
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
@@ -608,6 +609,23 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     selectedMode = themeMode,
                     onModeSelected = onThemeModeChanged,
                     onBack = { selectedTab = "Home" },
+                    accounts = uiState.accounts,
+                    recurringTransactions = uiState.recurringTransactions,
+                    onAddPayday = { title, amountMinor, frequency, firstRun, accountId, paymentMethod ->
+                        viewModel.addRecurringTransaction(
+                            title = title,
+                            type = MoneyTransaction.INCOME,
+                            amountMinor = amountMinor,
+                            category = "Salary",
+                            description = "Automatically recorded payday income",
+                            paymentMethod = paymentMethod,
+                            frequency = frequency,
+                            firstRunEpochMillis = firstRun,
+                            accountId = accountId
+                        )
+                    },
+                    onSetPaydayActive = viewModel::setRecurringTransactionActive,
+                    onDeletePayday = viewModel::deleteRecurringTransaction,
                     onExportBackup = {
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { viewModel.exportBackupJson() } }
