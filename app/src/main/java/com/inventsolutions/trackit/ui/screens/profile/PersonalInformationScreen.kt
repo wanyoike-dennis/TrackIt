@@ -47,7 +47,7 @@ import com.inventsolutions.trackit.ui.theme.TrackItNavy
 private const val PROFILE_PREFS = "trackit_personal_profile"
 
 @Composable
-fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = false) {
+fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = false, embedded: Boolean = false) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
     var fullName by remember { mutableStateOf(preferences.getString("full_name", "").orEmpty()) }
@@ -90,12 +90,14 @@ fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = fals
         )
     } else {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("‹  Back") }
+            if (!embedded) {
+                Row(Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onBack) { Text("‹  Back") }
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Personal information", style = MaterialTheme.typography.headlineSmall,
