@@ -530,6 +530,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 BudgetScreen(
                     monthLabel = monthLabel,
                     budgets = uiState.budgets,
+                    monthlyIncome = monthlyIncome,
                     spendingByCategory = monthTransactions
                         .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
                         .groupBy { it.category.lowercase(Locale.getDefault()) }
