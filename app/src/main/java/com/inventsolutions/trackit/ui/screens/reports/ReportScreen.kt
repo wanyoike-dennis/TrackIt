@@ -321,12 +321,13 @@ fun ReportScreen(
                             modifier = Modifier.size(210.dp)
                         )
                     }
+                    val chartColors = reportChartColors()
                     categorySpending.forEachIndexed { index, category ->
                         val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Canvas(Modifier.size(10.dp)) {
-                                drawCircle(reportChartColors()[index % reportChartColors().size])
+                                drawCircle(chartColors[index % chartColors.size])
                             }
                             Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
