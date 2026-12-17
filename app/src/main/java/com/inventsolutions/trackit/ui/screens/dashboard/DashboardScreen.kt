@@ -59,13 +59,13 @@ import com.inventsolutions.trackit.data.local.MoneyTransaction
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
-import com.inventsolutions.trackit.ui.theme.TrackItAmber
-import com.inventsolutions.trackit.ui.theme.TrackItAmberTint
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiary
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.tertiaryContainer
 import com.inventsolutions.trackit.ui.theme.TrackItBackgroundDark
-import com.inventsolutions.trackit.ui.theme.TrackItEmerald
-import com.inventsolutions.trackit.ui.theme.TrackItEmeraldTint
-import com.inventsolutions.trackit.ui.theme.TrackItExpense
-import com.inventsolutions.trackit.ui.theme.TrackItExpenseTintLight
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primary
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primaryContainer
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.error
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.errorContainer
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 import com.inventsolutions.trackit.ui.theme.TrackItNavyElevated
 import com.inventsolutions.trackit.ui.theme.TrackItNavySurface
@@ -761,12 +761,12 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionTitle("Quick actions", "What would you like to do?")
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                QuickAction("income", "Add income", TrackItEmeraldTint, TrackItEmerald,
+                                QuickAction("income", "Add income", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary,
                                     Modifier.weight(1f)) {
                                     viewModel.clearError()
                                     entryType = MoneyTransaction.INCOME
                                 }
-                                QuickAction("expense", "Add expense", TrackItExpenseTintLight, TrackItExpense,
+                                QuickAction("expense", "Add expense", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error,
                                     Modifier.weight(1f)) {
                                     viewModel.clearError()
                                     entryType = MoneyTransaction.EXPENSE
@@ -777,7 +777,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f)) {
                                     selectedTab = "Budgets"
                                 }
-                                QuickAction("savings", "Savings & debts", TrackItAmberTint, TrackItAmber,
+                                QuickAction("savings", "Savings & debts", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary,
                                     Modifier.weight(1f)) {
                                     selectedTab = "Money"
                                 }
@@ -794,7 +794,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 value = formatKes(todaySpent),
                                 detail = if (todayTransactions.isEmpty()) "No spending yet" else "${todayTransactions.size} transaction${if (todayTransactions.size == 1) "" else "s"}",
                                 symbol = "↘",
-                                accent = TrackItExpense,
+                                accent = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.weight(1f)
                             )
                             DashboardMetricCard(
@@ -802,7 +802,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 value = formatKes(todayIncome),
                                 detail = if (todayIncome == 0L) "Nothing recorded yet" else "Money received",
                                 symbol = "↗",
-                                accent = TrackItEmerald,
+                                accent = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -841,10 +841,10 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                                            .background(TrackItEmeraldTint),
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text("↗", color = TrackItEmerald, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                        Text("↗", color = MaterialTheme.colorScheme.primary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Column(
                                         Modifier.weight(1f).padding(start = 12.dp),
@@ -881,7 +881,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                             progress = savingsProgress,
                                             size = 112.dp,
                                             label = "${(savingsProgress * 100).toInt()}%",
-                                            color = TrackItEmerald
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Column(
                                             Modifier.weight(1f),
@@ -891,7 +891,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.8.sp)
                                             Text(formatKes(savingsContributions),
                                                 style = MaterialTheme.typography.headlineSmall,
-                                                fontWeight = FontWeight.ExtraBold, color = TrackItEmerald)
+                                                fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                                             Text("of ${formatKes(savingsTargetTotal)} target",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -918,9 +918,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                             else 0f
                                             val goalRemaining = (goal.targetMinor - goal.currentMinor).coerceAtLeast(0L)
                                             val goalColor = when (index % 4) {
-                                                0 -> TrackItEmerald
+                                                0 -> MaterialTheme.colorScheme.primary
                                                 1 -> MaterialTheme.colorScheme.primary
-                                                2 -> TrackItAmber
+                                                2 -> MaterialTheme.colorScheme.tertiary
                                                 else -> MaterialTheme.colorScheme.tertiary
                                             }
                                             Card(
@@ -971,7 +971,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                                         if (goalRemaining == 0L) "Target reached"
                                                         else "${formatKes(goalRemaining)} left",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = if (goalRemaining == 0L) TrackItEmerald
+                                                        color = if (goalRemaining == 0L) MaterialTheme.colorScheme.primary
                                                             else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 2,
                                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1011,7 +1011,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     value = formatKes(debtOutstandingToRepay),
                                     detail = "Outstanding debts",
                                     symbol = "↗",
-                                    accent = TrackItExpense,
+                                    accent = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.weight(1f)
                                 )
                                 DashboardMetricCard(
@@ -1019,7 +1019,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     value = formatKes(debtOutstandingToCollect),
                                     detail = "Money to collect",
                                     symbol = "↙",
-                                    accent = TrackItEmerald,
+                                    accent = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -1111,7 +1111,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                         LinearProgressIndicator(
                                             progress = { progress },
                                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                                            color = if (budgetSpent > budgetLimit) MaterialTheme.colorScheme.error else TrackItEmerald,
+                                            color = if (budgetSpent > budgetLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                                         )
                                         Text(
@@ -1451,7 +1451,7 @@ private fun WeeklyCashFlowCard(days: List<WeeklyCashFlow>) {
                             formatKes(abs(totalIncome - totalSpending)).removePrefix("KSh "),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (totalIncome >= totalSpending) TrackItEmerald else MaterialTheme.colorScheme.error
+                        color = if (totalIncome >= totalSpending) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -1476,7 +1476,7 @@ private fun WeeklyCashFlowCard(days: List<WeeklyCashFlow>) {
                                     (82f * (day.income.toDouble() / maxAmount.toDouble()).toFloat())
                                         .coerceAtLeast(if (day.income > 0L) 4f else 2f).dp
                                 ).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                                    .background(TrackItEmerald)
+                                    .background(MaterialTheme.colorScheme.primary)
                             )
                             Spacer(Modifier.width(4.dp))
                             Box(
@@ -1484,7 +1484,7 @@ private fun WeeklyCashFlowCard(days: List<WeeklyCashFlow>) {
                                     (82f * (day.spending.toDouble() / maxAmount.toDouble()).toFloat())
                                         .coerceAtLeast(if (day.spending > 0L) 4f else 2f).dp
                                 ).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                                    .background(TrackItAmber)
+                                    .background(MaterialTheme.colorScheme.tertiary)
                             )
                         }
                         Spacer(Modifier.height(7.dp))
@@ -1496,13 +1496,13 @@ private fun WeeklyCashFlowCard(days: List<WeeklyCashFlow>) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(TrackItEmerald))
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                     Text("Income  ${formatKes(totalIncome)}", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(TrackItAmber))
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
                     Text("Spent  ${formatKes(totalSpending)}", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1701,8 +1701,8 @@ private fun MiniBudget(
 
 @Composable
 private fun ActivityRow(item: ActivityItem) {
-    val tint = if (item.income) TrackItEmeraldTint else TrackItExpenseTintLight
-    val accent = if (item.income) TrackItEmerald else TrackItExpense
+    val tint = if (item.income) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+    val accent = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint),
@@ -1720,7 +1720,7 @@ private fun ActivityRow(item: ActivityItem) {
         Spacer(Modifier.width(8.dp))
         Text(item.amount, style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (item.income) TrackItEmerald else MaterialTheme.colorScheme.onSurface)
+            color = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
     }
 }
 
