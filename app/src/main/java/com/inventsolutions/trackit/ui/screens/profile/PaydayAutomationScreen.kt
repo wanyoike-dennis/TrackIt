@@ -128,11 +128,15 @@ private fun IncomeScheduleCard(
                     Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("KES $amount", style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Status:", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.bodySmall,
+                            color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                    Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.labelSmall,
-                        color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold)
                     Switch(checked = item.active, onCheckedChange = onSetActive)
                 }
             }
