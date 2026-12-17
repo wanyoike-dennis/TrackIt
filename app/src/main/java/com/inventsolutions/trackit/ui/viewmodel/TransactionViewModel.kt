@@ -283,7 +283,9 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         recurringTransactionDao.due(now).forEach { item ->
             runCatching {
                 database.withTransaction {
-                    val occurrenceDate = item.nextRunEpochMillis
+                    val current = recurringTransactionDao.getById(item.id)
+                    if (current == null || !current.active || current.nextRunEpochMillis > now) return@withTransaction
+                    val occurrenceDate = current.nextRunEpochMillis
                     val nextRun = java.util.Calendar.getInstance().apply {
                         timeInMillis = occurrenceDate
                         do {
@@ -310,7 +312,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                             accountId = item.accountId
                         )
                     )
-                    recurringTransactionDao.update(item.copy(nextRunEpochMillis = nextRun))
+                    recurringTransactionDao.update(current.copy(nextRunEpochMillis = nextRun))
                 }
             }
         }
