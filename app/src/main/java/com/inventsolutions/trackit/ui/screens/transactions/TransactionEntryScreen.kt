@@ -476,26 +476,46 @@ fun TransactionEntryScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Account (optional)", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { accountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.name ?: "Not assigned to an account")
+                    val activeAccounts = accounts.filter { !it.archived }
+                    Text(
+                        if (isIncome) "Destination account *" else "Account (optional)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { accountMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = activeAccounts.isNotEmpty()
+                    ) {
+                        Text(
+                            activeAccounts.firstOrNull { it.id == selectedAccountId }?.name
+                                ?: if (isIncome) "Choose where this income was received" else "Not assigned to an account"
+                        )
                     }
                     DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Not assigned") }, onClick = {
-                            selectedAccountId = null
-                            accountMenuExpanded = false
-                        })
-                        accounts.filter { !it.archived }.forEach { account ->
+                        if (!isIncome) {
+                            DropdownMenuItem(text = { Text("Not assigned") }, onClick = {
+                                selectedAccountId = null
+                                accountMenuExpanded = false
+                            })
+                        }
+                        activeAccounts.forEach { account ->
                             DropdownMenuItem(text = { Text(account.name) }, onClick = {
                                 selectedAccountId = account.id
                                 accountMenuExpanded = false
                             })
                         }
                     }
-                    Text("Choose where this money came from or went. Account balances update from transactions recorded after the account opening date.",
+                    Text(
+                        when {
+                            isIncome && activeAccounts.isEmpty() -> "Create an account in Accounts before recording income."
+                            isIncome -> "Select the account that received this income. This is required."
+                            else -> "Choose where this money came from or went. Account balances update from transactions recorded after the account opening date."
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = if (isIncome && activeAccounts.isEmpty()) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 OutlinedTextField(
@@ -571,7 +591,7 @@ fun TransactionEntryScreen(
                     selectedAccountId
                 )
             },
-            enabled = !isSaving,
+            enabled = !isSaving && (!isIncome || (accounts.any { !it.archived } && selectedAccountId != null)),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) {
             if (isSaving) {
