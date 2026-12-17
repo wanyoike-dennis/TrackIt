@@ -351,10 +351,10 @@ fun ReportScreen(
                             ReportDonutChart(
                                 values = categorySpending.map { it.amount },
                                 colors = reportChartColors(),
-                                modifier = Modifier.weight(1.15f).aspectRatio(1f)
+                                modifier = Modifier.weight(1.8f).aspectRatio(1f)
                             )
                             Column(
-                                modifier = Modifier.weight(1.85f),
+                                modifier = Modifier.weight(1.2f),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 val chartColors = reportChartColors()
