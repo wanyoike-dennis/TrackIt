@@ -385,6 +385,16 @@ fun BudgetScreen(
                     Text("Category budgets", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${budgets.size} categories", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Button(onClick = {
+                    editingBudgetId = null
+                    category = ""
+                    amount = ""
+                    validation = null
+                    budgetType = MonthlyBudget.ONE_TIME
+                    showBudgetForm = true
+                }) {
+                    Text("Add budget")
+                }
             }
         }
 
