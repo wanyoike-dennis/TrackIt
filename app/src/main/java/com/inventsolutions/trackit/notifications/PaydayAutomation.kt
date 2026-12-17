@@ -38,7 +38,9 @@ object PaydayAutomation {
         database.recurringTransactionDao().due(now).forEach { item ->
             runCatching {
                 database.withTransaction {
-                    val occurrence = item.nextRunEpochMillis
+                    val current = database.recurringTransactionDao().getById(item.id)
+                    if (current == null || !current.active || current.nextRunEpochMillis > now) return@withTransaction
+                    val occurrence = current.nextRunEpochMillis
                     val next = Calendar.getInstance().apply {
                         timeInMillis = occurrence
                         do {
@@ -66,7 +68,7 @@ object PaydayAutomation {
                             accountId = item.accountId
                         )
                     )
-                    database.recurringTransactionDao().update(item.copy(nextRunEpochMillis = next))
+                    database.recurringTransactionDao().update(current.copy(nextRunEpochMillis = next))
                 }
             }
         }
