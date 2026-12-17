@@ -16,7 +16,7 @@ import org.json.JSONObject
  * credentials, tokens and hardware identifiers are deliberately excluded.
  */
 object TrackItBackupManager {
-    private const val FORMAT_VERSION = 3
+    private const val FORMAT_VERSION = 4
     private const val PROFILE_PREFS = "trackit_personal_profile"
     private const val APPEARANCE_PREFS = "trackit_appearance"
 
@@ -32,11 +32,18 @@ object TrackItBackupManager {
         "recurring_transactions",
         "financial_record_entries",
         "account_transfers",
-        "account_reconciliations"
+        "account_reconciliations",
+        "pending_mpesa_transactions",
+        "mpesa_import_references"
     )
     private val requiredLegacyTables = setOf(
         "expense_categories", "monthly_budgets", "financial_records",
         "transactions", "financial_record_entries"
+    )
+    private val financialTables = setOf(
+        "expense_categories", "monthly_budgets", "financial_records",
+        "financial_accounts", "transactions", "recurring_transactions",
+        "financial_record_entries", "account_transfers", "account_reconciliations"
     )
     private val tables = restoreOrder.toSet()
 
@@ -63,28 +70,34 @@ object TrackItBackupManager {
 
         val sqlDb = database.openHelper.readableDatabase
         val tableData = JSONObject()
-        restoreOrder.forEach { table ->
-            val rows = JSONArray()
-            sqlDb.query("SELECT * FROM $table").use { cursor ->
-                while (cursor.moveToNext()) {
-                    val row = JSONObject()
-                    for (index in 0 until cursor.columnCount) {
-                        val name = cursor.getColumnName(index)
-                        when (cursor.getType(index)) {
-                            Cursor.FIELD_TYPE_NULL -> row.put(name, JSONObject.NULL)
-                            Cursor.FIELD_TYPE_INTEGER -> row.put(name, cursor.getLong(index))
-                            Cursor.FIELD_TYPE_FLOAT -> row.put(name, cursor.getDouble(index))
-                            Cursor.FIELD_TYPE_BLOB -> row.put(
-                                name,
-                                JSONObject().put("__trackitBlobBase64", Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP))
-                            )
-                            else -> row.put(name, cursor.getString(index))
+        sqlDb.beginTransaction()
+        try {
+            restoreOrder.forEach { table ->
+                val rows = JSONArray()
+                sqlDb.query("SELECT * FROM $table").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val row = JSONObject()
+                        for (index in 0 until cursor.columnCount) {
+                            val name = cursor.getColumnName(index)
+                            when (cursor.getType(index)) {
+                                Cursor.FIELD_TYPE_NULL -> row.put(name, JSONObject.NULL)
+                                Cursor.FIELD_TYPE_INTEGER -> row.put(name, cursor.getLong(index))
+                                Cursor.FIELD_TYPE_FLOAT -> row.put(name, cursor.getDouble(index))
+                                Cursor.FIELD_TYPE_BLOB -> row.put(
+                                    name,
+                                    JSONObject().put("__trackitBlobBase64", Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP))
+                                )
+                                else -> row.put(name, cursor.getString(index))
+                            }
                         }
+                        rows.put(row)
                     }
-                    rows.put(row)
                 }
+                tableData.put(table, rows)
             }
-            tableData.put(table, rows)
+            sqlDb.setTransactionSuccessful()
+        } finally {
+            sqlDb.endTransaction()
         }
         root.put("tables", tableData)
         return root.toString(2)
@@ -103,7 +116,8 @@ object TrackItBackupManager {
         }
         require(data.keys().asSequence().all { it in tables }) { "The backup contains an unknown table." }
         if (formatVersion >= 3) {
-            require(tables.all { data.optJSONArray(it) != null }) { "The backup is missing one or more financial data tables." }
+            val requiredTables = if (formatVersion >= 4) tables else financialTables
+            require(requiredTables.all { data.optJSONArray(it) != null }) { "The backup is missing one or more financial data tables." }
             val profile = root.optJSONObject("profile") ?: error("The backup is missing profile information.")
             val appearance = root.optJSONObject("settings")?.optJSONObject("appearance")
                 ?: error("The backup is missing app configuration.")
@@ -118,9 +132,12 @@ object TrackItBackupManager {
             listOf(
                 "account_reconciliations", "account_transfers", "financial_record_entries", "recurring_transactions",
                 "transactions", "financial_records", "monthly_budgets",
-                "expense_categories", "financial_accounts"
+                "expense_categories", "financial_accounts",
+                "pending_mpesa_transactions", "mpesa_import_references"
             ).forEach { table ->
-                if (table != "recurring_transactions" || data.has(table)) {
+                val isLegacyOptionalTable = table == "recurring_transactions"
+                val isNewImportTable = table == "pending_mpesa_transactions" || table == "mpesa_import_references"
+                if ((!isLegacyOptionalTable || data.has(table)) && (!isNewImportTable || data.has(table))) {
                     sqlDb.delete(table, null, null)
                 }
             }
