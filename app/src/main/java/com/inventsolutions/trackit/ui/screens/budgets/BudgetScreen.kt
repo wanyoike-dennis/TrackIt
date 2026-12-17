@@ -344,6 +344,7 @@ fun BudgetScreen(
         item {
             val savingsProgress = if (plannedSavings > 0L) (monthlySavingsActual.coerceAtLeast(0L).toDouble() / plannedSavings).coerceIn(0.0, 1.0).toFloat() else 0f
             val savingsRemaining = plannedSavings - monthlySavingsActual
+            var savingsOptionsExpanded by remember(savingsPlan?.id) { mutableStateOf(false) }
             Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -354,15 +355,52 @@ fun BudgetScreen(
                             Text("Savings goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text("Build your future fund", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
                         }
-                        TextButton(onClick = {
-                            isSavingsForm = true
-                            editingBudgetId = savingsPlan?.id
-                            category = MonthlyBudget.SAVINGS_CATEGORY
-                            amount = if (savingsPlan == null) "" else (savingsPlan.limitMinor / 100.0).toString()
-                            budgetType = MonthlyBudget.ONE_TIME
-                            validation = null
-                            showBudgetForm = true
-                        }) { Text(if (savingsPlan == null) "Set goal" else "Edit") }
+                        if (savingsPlan == null) {
+                            TextButton(onClick = {
+                                isSavingsForm = true
+                                editingBudgetId = null
+                                category = MonthlyBudget.SAVINGS_CATEGORY
+                                amount = ""
+                                budgetType = MonthlyBudget.ONE_TIME
+                                validation = null
+                                showBudgetForm = true
+                            }) { Text("Set goal") }
+                        } else {
+                            Box {
+                                IconButton(onClick = { savingsOptionsExpanded = true }) {
+                                    Text(
+                                        "⋮",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = savingsOptionsExpanded,
+                                    onDismissRequest = { savingsOptionsExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit savings goal") },
+                                        onClick = {
+                                            savingsOptionsExpanded = false
+                                            isSavingsForm = true
+                                            editingBudgetId = savingsPlan.id
+                                            category = MonthlyBudget.SAVINGS_CATEGORY
+                                            amount = (savingsPlan.limitMinor / 100.0).toString()
+                                            budgetType = MonthlyBudget.ONE_TIME
+                                            validation = null
+                                            showBudgetForm = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Remove savings goal", color = MaterialTheme.colorScheme.error) },
+                                        onClick = {
+                                            savingsOptionsExpanded = false
+                                            onDeleteBudget(savingsPlan.id)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         val savingsRingTrack = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
@@ -389,9 +427,8 @@ fun BudgetScreen(
                     }
                     if (savingsPlan != null) {
                         LinearProgressIndicator(progress = { savingsProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                             Text("Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
-                            TextButton(onClick = { onDeleteBudget(savingsPlan.id) }) { Text("Remove goal", color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -483,7 +520,7 @@ fun BudgetScreen(
                             Box {
                                 IconButton(onClick = { optionsExpanded = true }) {
                                     Text(
-                                        "⋯",
+                                        "⋮",
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
