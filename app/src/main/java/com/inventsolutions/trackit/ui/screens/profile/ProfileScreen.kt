@@ -120,7 +120,6 @@ fun ProfileScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clipIfNeeded()
                     .clickable(onClick = onOpenPersonalInformation)
                     .padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -160,11 +159,10 @@ fun ProfileScreen(
                         color = Color(0xFFBFD2CC)
                     )
                 }
-                TrackItIcon(
-                    R.drawable.ic_lucide_chevron_right,
-                    "Edit profile",
-                    tint = Color(0xFFBFD2CC),
-                    size = 20.dp
+                Text(
+                    "›",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color(0xFFBFD2CC)
                 )
             }
             if (location.isNotBlank()) {
@@ -308,11 +306,10 @@ private fun SettingsRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        TrackItIcon(
-            R.drawable.ic_lucide_chevron_right,
-            null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            size = 19.dp
+        Text(
+            "›",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
