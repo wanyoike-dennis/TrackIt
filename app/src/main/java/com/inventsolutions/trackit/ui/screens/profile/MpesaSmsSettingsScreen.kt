@@ -157,35 +157,20 @@ fun MpesaSmsSettingsScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!embedded) {
-                Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
-            Text("Detect confirmations and review them before saving.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!embedded) OutlinedButton(onClick = onBack) { Text("Back to settings") }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your privacy", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "When enabled, TrackIt checks only new incoming messages from the M-Pesa/Safaricom, KCB and I&MBANK sender IDs for supported transaction confirmations. Processing happens on this device. SMS contents are not uploaded or retained. Unrelated messages are ignored.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "A detected transaction is held in a review queue. It will not affect your income, expenses or balances unless you approve it.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+        if (!embedded) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = onBack) { Text("Back") }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Detect new M-Pesa and bank messages", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    if (permissionGranted) "SMS permission is granted" else "Android will ask for SMS permission when you enable this",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (!permissionGranted && !enabled) {
+                    Text("Permission required to enable", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Switch(
                 checked = enabled,
@@ -202,14 +187,9 @@ fun MpesaSmsSettingsScreen(
                 }
             )
         }
-        if (enabled) {
-            Text("Detection is active for new messages only. TrackIt does not scan your existing SMS inbox.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        }
-
         Text("Pending transactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (pending.isEmpty()) {
-            Text("No transactions waiting for review.", style = MaterialTheme.typography.bodySmall,
+            Text("None", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             pending.forEach { item ->
@@ -232,9 +212,6 @@ fun MpesaSmsSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(if (item.isAccountTransfer) "Choose the bank account and your mobile-money account. You can switch this to an expense if it was sent to someone else." else "Open the standard transaction form to choose an account, select or create a category, and complete the details.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = { selectedPendingId = item.id }) { Text("Review details") }
                             OutlinedButton(onClick = {
