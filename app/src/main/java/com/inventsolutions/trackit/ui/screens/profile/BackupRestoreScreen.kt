@@ -42,7 +42,7 @@ fun BackupRestoreScreen(
     Column(
         modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (!embedded) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -55,16 +55,7 @@ fun BackupRestoreScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else {
-            Text("Keep your financial data safe", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-
-        Text(
-            "Export a copy of your TrackIt records or restore data from a backup file.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -77,11 +68,6 @@ fun BackupRestoreScreen(
                     TrackItIcon(R.drawable.ic_lucide_download, "Export backup", tint = MaterialTheme.colorScheme.primary, size = 28.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Export backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Save all financial records, your personal profile and supported app settings in a portable TrackIt backup (.trackit).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
                 Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) {
@@ -101,11 +87,6 @@ fun BackupRestoreScreen(
                     TrackItIcon(R.drawable.ic_lucide_upload, "Restore backup", tint = MaterialTheme.colorScheme.primary, size = 28.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Restore backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Restore your financial records, profile information and supported app settings from a TrackIt backup.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
                 OutlinedButton(
@@ -127,9 +108,8 @@ fun BackupRestoreScreen(
             ) {
                 Text("✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Keep your backup private", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Backups include private financial and personal information. The file is not encrypted, so keep it in a secure location and share it only with people you trust.",
+                        "Backup files are not encrypted. Store them securely.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
