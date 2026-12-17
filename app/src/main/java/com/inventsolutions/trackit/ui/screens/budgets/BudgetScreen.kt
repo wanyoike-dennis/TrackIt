@@ -305,7 +305,7 @@ fun BudgetScreen(
                     LinearProgressIndicator(
                         progress = { usedFraction },
                         modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (totalSpent > totalLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f))
@@ -528,7 +528,11 @@ fun BudgetScreen(
                 val dailyLimit = budget.limitMinor / daysInMonth
                 val dailyExceeded = budget.budgetType == MonthlyBudget.RECURRING && todaySpent > dailyLimit
                 val monthlyExceeded = spent > budget.limitMinor
-                val statusColor = if (monthlyExceeded || dailyExceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                val statusColor = when {
+                    monthlyExceeded || dailyExceeded -> MaterialTheme.colorScheme.error
+                    percent >= 80 -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.primary
+                }
                 val statusText = when {
                     monthlyExceeded -> "Over monthly limit"
                     dailyExceeded -> "Daily allowance exceeded"
