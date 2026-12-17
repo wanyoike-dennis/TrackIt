@@ -299,7 +299,16 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         it.type == MoneyTransaction.EXPENSE &&
             it.dateEpochMillis >= todayStart && it.dateEpochMillis < tomorrowStart
     }
-    val todaySpent = todayTransactions.sumOf { it.amountMinor }
+    val allowanceRecordTitles = uiState.financialRecords
+        .filter { it.type == FinancialRecord.ALLOWANCE }
+        .associate { it.id to it.title.trim().ifBlank { "Allowance" } }
+    val todayAllowanceSpending = uiState.financialEntries.filter { entry ->
+        entry.entryType == FinancialRecordEntry.SPENDING &&
+            entry.financialRecordId in allowanceRecordTitles.keys &&
+            entry.createdAtEpochMillis >= todayStart && entry.createdAtEpochMillis < tomorrowStart
+    }
+    val todaySpent = todayTransactions.sumOf { it.amountMinor } +
+        todayAllowanceSpending.sumOf { it.amountMinor }
     val todayIncome = uiState.transactions
         .filter {
             it.type == MoneyTransaction.INCOME &&
@@ -319,10 +328,16 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         val dayTransactions = uiState.transactions.filter {
             it.dateEpochMillis >= start && it.dateEpochMillis < end
         }
+        val dayAllowanceSpending = uiState.financialEntries.filter { entry ->
+            entry.entryType == FinancialRecordEntry.SPENDING &&
+                entry.financialRecordId in allowanceRecordTitles.keys &&
+                entry.createdAtEpochMillis >= start && entry.createdAtEpochMillis < end
+        }
         WeeklyCashFlow(
             label = SimpleDateFormat("EE", Locale.getDefault()).format(Date(start)),
             income = dayTransactions.filter { it.type == MoneyTransaction.INCOME }.sumOf { it.amountMinor },
-            spending = dayTransactions.filter { it.type == MoneyTransaction.EXPENSE }.sumOf { it.amountMinor }
+            spending = dayTransactions.filter { it.type == MoneyTransaction.EXPENSE }.sumOf { it.amountMinor } +
+                dayAllowanceSpending.sumOf { it.amountMinor }
         )
     }
 
@@ -353,10 +368,22 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     val projectedMonthlySpend = if (monthlySpent > 0L) {
         (monthlySpent.toDouble() / daysElapsed * daysInMonth).toLong()
     } else 0L
-    val topExpenseCategory = monthTransactions
+    val monthlyExpenseByCategory = monthTransactions
         .filter { it.type == MoneyTransaction.EXPENSE }
         .groupBy { it.category.trim().ifBlank { "Uncategorized" } }
         .mapValues { (_, items) -> items.sumOf { it.amountMinor } }
+    val monthlyAllowanceSpendingByCategory = monthFinancialEntries
+        .filter {
+            it.entryType == FinancialRecordEntry.SPENDING &&
+                it.financialRecordId in allowanceRecordTitles.keys
+        }
+        .groupBy { allowanceRecordTitles[it.key]?.ifBlank { "Allowance" } ?: "Allowance" }
+        .mapValues { (_, entries) -> entries.sumOf { it.amountMinor } }
+    val topExpenseCategory = (monthlyExpenseByCategory.keys + monthlyAllowanceSpendingByCategory.keys)
+        .associateWith { category ->
+            (monthlyExpenseByCategory[category] ?: 0L) +
+                (monthlyAllowanceSpendingByCategory[category] ?: 0L)
+        }
         .maxByOrNull { it.value }
     val dailyBudgetDays = now.getActualMaximum(Calendar.DAY_OF_MONTH)
     val todaySpendByCategory = todayTransactions
