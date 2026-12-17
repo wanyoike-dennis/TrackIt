@@ -92,7 +92,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    brush = Brush.linearGradient(listOf(TrackItNavy, Color(0xFF174B40))),
+                    brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -103,12 +103,12 @@ fun ProfileScreen(
                     "Make TrackIt yours.",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
                 Text(
                     "Your preferences, your control.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFBFD2CC)
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
 
@@ -125,7 +125,7 @@ fun ProfileScreen(
                 Surface(
                     modifier = Modifier.size(48.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF28574D)
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
@@ -153,16 +153,16 @@ fun ProfileScreen(
                             else -> "Add your personal details"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFBFD2CC)
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                     if (location.isNotBlank()) {
-                        Text(location, style = MaterialTheme.typography.labelSmall, color = Color(0xFFBFD2CC))
+                        Text(location, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
                 Text(
                     if (expandedSection == "profile") "⌃" else "⌄",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color(0xFFBFD2CC)
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
             if (expandedSection == "profile") {
