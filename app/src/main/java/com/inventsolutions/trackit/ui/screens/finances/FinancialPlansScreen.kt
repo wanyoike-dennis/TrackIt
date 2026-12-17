@@ -136,100 +136,66 @@ fun FinancialPlansScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            Column(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                when (section) {
-                                    FinanceSection.DEBTS -> "YOUR DEBT POSITION"
-                                    FinanceSection.SAVINGS -> "YOUR SAVINGS JOURNEY"
-                                    FinanceSection.ALLOWANCE -> "YOUR SPENDING PLAN"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.1.sp
-                            )
-                            Text(
-                                when (section) {
-                                    FinanceSection.DEBTS -> financeKes(iOwe)
-                                    FinanceSection.SAVINGS -> financeKes(savedTotal)
-                                    FinanceSection.ALLOWANCE -> financeKes(allowances.sumOf { it.currentMinor })
-                                },
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                when (section) {
-                                    FinanceSection.DEBTS -> "Still to repay · excludes money owed to you"
-                                    FinanceSection.SAVINGS -> "Across ${savings.size + savingsAccounts.size} savings spaces"
-                                    FinanceSection.ALLOWANCE -> "Spent across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
+                Text(
+                    when (section) {
+                        FinanceSection.DEBTS -> "TOTAL TO REPAY"
+                        FinanceSection.SAVINGS -> "TOTAL SAVED"
+                        FinanceSection.ALLOWANCE -> "TOTAL SPENT"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    when (section) {
+                        FinanceSection.DEBTS -> financeKes(iOwe)
+                        FinanceSection.SAVINGS -> financeKes(savedTotal)
+                        FinanceSection.ALLOWANCE -> financeKes(allowances.sumOf { it.currentMinor })
+                    },
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                when (section) {
+                    FinanceSection.DEBTS -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("OWED TO YOU", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(financeKes(owedToMe), style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.tertiary)
                         }
-                        if (section != FinanceSection.DEBTS) {
-                            Box(
-                                Modifier.size(58.dp).clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.09f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    if (section == FinanceSection.SAVINGS) "✦" else "◷",
-                                    fontSize = 30.sp, color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("YOU OWE", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(financeKes(iOwe), style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    if (section == FinanceSection.SAVINGS) {
+                    FinanceSection.SAVINGS -> {
                         LinearProgressIndicator(
                             progress = { savingsProgress },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${(savingsProgress * 100).toInt()}% of target",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${financeKes((savingsTarget - savings.sumOf { it.currentMinor }).coerceAtLeast(0L))} to go",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    if (section == FinanceSection.DEBTS) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HeroMetric(
-                                modifier = Modifier.weight(1f),
-                                label = "Owed to you",
-                                value = financeKes(owedToMe),
-                                hint = "${debtsOwedToMe.size} ${if (debtsOwedToMe.size == 1) "debt" else "debts"} to collect",
-                                valueColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            HeroMetric(
-                                modifier = Modifier.weight(1f),
-                                label = "You owe",
-                                value = financeKes(iOwe),
-                                hint = "$debtsToRepayCount ${if (debtsToRepayCount == 1) "debt" else "debts"} to repay",
-                                valueColor = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                    if (section == FinanceSection.ALLOWANCE) {
-                        Text(
-                            if (allowanceLeft > 0L) "${financeKes(allowanceLeft)} left in your allowance plans"
-                            else "Your allowance plans are used up.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
+                    FinanceSection.ALLOWANCE -> Text(
+                        if (allowanceLeft > 0L) "${financeKes(allowanceLeft)} remaining across ${allowances.size} plans"
+                        else "Your allowance limits have been used.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
