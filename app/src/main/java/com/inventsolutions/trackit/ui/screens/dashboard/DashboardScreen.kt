@@ -132,7 +132,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     val profileInitials = profileName.split(" ").filter { it.isNotBlank() }.take(2)
         .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
     var selectedTab by remember { mutableStateOf("Home") }
-    var mpesaReturnTab by remember { mutableStateOf("Home") }
     val smsImportOnboardingPreferences = remember {
         context.getSharedPreferences("trackit_sms_import_onboarding", android.content.Context.MODE_PRIVATE)
     }
@@ -458,8 +457,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 TextButton(onClick = {
                     showSmsImportIntroduction = false
                     smsImportOnboardingPreferences.edit().putBoolean("introduction_seen", true).apply()
-                    mpesaReturnTab = "Home"
-                    selectedTab = "MpesaSms"
+                    selectedTab = "Profile"
                 }) {
                     Text("Set up import")
                 }
@@ -612,62 +610,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 )
             } else if (selectedTab == "Profile") {
                 ProfileScreen(
-                    onOpenPersonalInformation = { selectedTab = "PersonalInformation" },
-                    onOpenAppearance = { selectedTab = "Appearance" },
-                    onOpenBackupRestore = { selectedTab = "Backup" },
-                    onOpenMpesaImport = {
-                        mpesaReturnTab = "Profile"
-                        selectedTab = "MpesaSms"
-                    },
-                    onBack = { selectedTab = "Home" }
-                )
-            } else if (selectedTab == "MpesaSms") {
-                MpesaSmsSettingsScreen(
-                    budgets = uiState.budgets,
-                    transactions = uiState.transactions,
-                    expenseCategories = uiState.expenseCategories,
-                    allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
-                    accounts = uiState.accounts,
-                    isSaving = uiState.isSaving,
-                    errorMessage = uiState.errorMessage,
-                    onClearError = viewModel::clearError,
-                    onCreateCategory = viewModel::createExpenseCategory,
-                    onApprovePending = { pendingId, type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
-                        viewModel.addTransaction(
-                            type = type,
-                            amountMinor = amountMinor,
-                            category = category,
-                            description = description,
-                            paymentMethod = paymentMethod,
-                            dateEpochMillis = dateEpochMillis,
-                            allowanceRecordId = allowanceRecordId,
-                            accountId = accountId
-                        )
-                    },
-                    onApprovePendingTransfer = { pendingId, fromAccountId, toAccountId, amountMinor, dateEpochMillis, note ->
-                        viewModel.addImportedAccountTransfer(
-                            fromAccountId = fromAccountId,
-                            toAccountId = toAccountId,
-                            amountMinor = amountMinor,
-                            dateEpochMillis = dateEpochMillis,
-                            note = note
-                        )
-                    },
-                    onBack = { selectedTab = mpesaReturnTab }
-                )
-            } else if (selectedTab == "Appearance") {
-                AppearanceScreen(
                     selectedMode = themeMode,
                     onModeSelected = onThemeModeChanged,
-                    onBack = { selectedTab = "Profile" }
-                )
-            } else if (selectedTab == "PersonalInformation") {
-                PersonalInformationScreen(
-                    onBack = { selectedTab = "Profile" }
-                )
-            } else if (selectedTab == "Backup") {
-                BackupRestoreScreen(
-                    onBack = { selectedTab = "Profile" },
+                    onBack = { selectedTab = "Home" },
                     onExportBackup = {
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { viewModel.exportBackupJson() } }
@@ -681,7 +626,45 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 }
                         }
                     },
-                    onRestoreBackup = { restoreBackupLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*")) }
+                    onRestoreBackup = {
+                        restoreBackupLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+                    },
+                    smsImportContent = { onClose ->
+                        MpesaSmsSettingsScreen(
+                            budgets = uiState.budgets,
+                            transactions = uiState.transactions,
+                            expenseCategories = uiState.expenseCategories,
+                            allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
+                            accounts = uiState.accounts,
+                            isSaving = uiState.isSaving,
+                            errorMessage = uiState.errorMessage,
+                            onClearError = viewModel::clearError,
+                            onCreateCategory = viewModel::createExpenseCategory,
+                            onApprovePending = { pendingId, type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
+                                viewModel.addTransaction(
+                                    type = type,
+                                    amountMinor = amountMinor,
+                                    category = category,
+                                    description = description,
+                                    paymentMethod = paymentMethod,
+                                    dateEpochMillis = dateEpochMillis,
+                                    allowanceRecordId = allowanceRecordId,
+                                    accountId = accountId
+                                )
+                            },
+                            onApprovePendingTransfer = { pendingId, fromAccountId, toAccountId, amountMinor, dateEpochMillis, note ->
+                                viewModel.addImportedAccountTransfer(
+                                    fromAccountId = fromAccountId,
+                                    toAccountId = toAccountId,
+                                    amountMinor = amountMinor,
+                                    dateEpochMillis = dateEpochMillis,
+                                    note = note
+                                )
+                            },
+                            onBack = onClose,
+                            embedded = true
+                        )
+                    }
                 )
             } else if (selectedTab == "Accounts") {
                 AccountsScreen(
