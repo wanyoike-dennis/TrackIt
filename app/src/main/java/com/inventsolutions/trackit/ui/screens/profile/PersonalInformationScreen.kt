@@ -92,19 +92,16 @@ fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = fals
         Column(
             modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(if (embedded) 10.dp else 16.dp)
         ) {
             if (!embedded) {
                 Row(Modifier.fillMaxWidth()) {
                     TextButton(onClick = onBack) { Text("‹  Back") }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (!embedded) {
                 Text("Personal information", style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold)
-                Text("Add the details you want TrackIt to display with your profile.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ProfileField("Full name", fullName, { fullName = it; error = null }, "Enter your name")
             ProfileField("Email address", email, { email = it; error = null }, "name@example.com",
@@ -112,9 +109,11 @@ fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = fals
             ProfileField("Phone number", phone, { phone = it; error = null }, "+254 7XX XXX XXX",
                 keyboardType = KeyboardType.Phone)
             ProfileField("Location", location, { location = it; error = null }, "Town or city")
-            Text("These details are stored locally on this device. They are not used to sign in or verify an account.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!embedded) {
+                Text("These details are stored locally on this device. They are not used to sign in or verify an account.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (error != null) {
                 Text(error!!, color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
