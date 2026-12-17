@@ -88,18 +88,16 @@ private fun AccountTypeIcon(type: String, archived: Boolean) {
         FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
         else -> R.drawable.ic_lucide_receipt
     }
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    Box(
+        modifier = Modifier.size(42.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.padding(11.dp), contentAlignment = Alignment.Center) {
-            TrackItIcon(
-                icon,
-                null,
-                tint = if (archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                size = 24.dp
-            )
-        }
+        TrackItIcon(
+            icon,
+            null,
+            tint = if (archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            size = 23.dp
+        )
     }
 }
 
@@ -112,19 +110,17 @@ private fun AccountListCard(
     onArchive: () -> Unit
 ) {
     var menuExpanded by remember(account.id) { mutableStateOf(false) }
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp, end = 8.dp, bottom = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AccountTypeIcon(account.type, account.archived)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     account.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -149,7 +145,7 @@ private fun AccountListCard(
             Box {
                 TextButton(
                     onClick = { menuExpanded = true },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 4.dp)
                 ) {
                     Text("⋮", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -162,6 +158,7 @@ private fun AccountListCard(
                 }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -289,47 +286,35 @@ fun AccountsScreen(
         }
 
         if (detailAccount == null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color(0xFF123B32), Color(0xFF1D5547))
+                        ),
+                        shape = RoundedCornerShape(22.dp)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "TOTAL BALANCE",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Box(Modifier.padding(11.dp), contentAlignment = Alignment.Center) {
-                                TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.primary, size = 26.dp)
-                            }
-                        }
-                    }
-                    Text(
-                        accountKes(active.sumOf { balances[it.id] ?: it.openingBalanceMinor }),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        "${active.size} active ${if (active.size == 1) "account" else "accounts"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.72f)
-                    )
-                }
+                Text(
+                    "TOTAL BALANCE",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFB9D7CC)
+                )
+                Text(
+                    accountKes(active.sumOf { balances[it.id] ?: it.openingBalanceMinor }),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    "${active.size} active ${if (active.size == 1) "account" else "accounts"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFD1E4DD)
+                )
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -366,26 +351,67 @@ fun AccountsScreen(
             }
 
             if (accounts.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.primary, size = 34.dp)
-                        Text("No accounts yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Add M-Pesa, cash or a bank account to start tracking where your money is held.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.primary, size = 34.dp)
+                    Text("No accounts yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Add M-Pesa, cash or a bank account to start tracking where your money is held.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    if (active.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ACTIVE ACCOUNTS",
+                                modifier = Modifier.padding(top = 4.dp, bottom = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        items(active, key = { it.id }) { account ->
+                            AccountListCard(
+                                account = account,
+                                balance = balances[account.id] ?: account.openingBalanceMinor,
+                                onClick = { selectedAccount = account },
+                                onEdit = { editingAccount = account },
+                                onArchive = { onArchive(account) }
+                            )
+                        }
+                    }
+                    if (archived.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ARCHIVED",
+                                modifier = Modifier.padding(top = 14.dp, bottom = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        items(archived, key = { it.id }) { account ->
+                            AccountListCard(
+                                account = account,
+                                balance = balances[account.id] ?: account.openingBalanceMinor,
+                                onClick = { selectedAccount = account },
+                                onEdit = { editingAccount = account },
+                                onArchive = { onArchive(account) }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
