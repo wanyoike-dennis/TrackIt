@@ -130,32 +130,32 @@ private fun IncomeScheduleCard(
                         color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.labelSmall,
-                            color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold)
-                        Box {
-                            IconButton(onClick = { actionsExpanded = true }) {
-                                Text("⋮", style = MaterialTheme.typography.titleLarge)
-                            }
-                            DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Edit") },
-                                    onClick = { actionsExpanded = false; onEdit() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                                    onClick = { actionsExpanded = false; onDelete() }
-                                )
-                            }
-                        }
-                    }
+                    Text(if (item.active) "ACTIVE" else "PAUSED", style = MaterialTheme.typography.labelSmall,
+                        color = if (item.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold)
                     Switch(checked = item.active, onCheckedChange = onSetActive)
                 }
             }
             Text("$frequency · Next payday: $nextDate", style = MaterialTheme.typography.bodyMedium)
             Text("Deposited into $accountName", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box {
+                    IconButton(onClick = { actionsExpanded = true }) {
+                        Text("⋮", style = MaterialTheme.typography.titleLarge)
+                    }
+                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { actionsExpanded = false; onEdit() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { actionsExpanded = false; onDelete() }
+                        )
+                    }
+                }
+            }
         }
     }
 }
