@@ -17,7 +17,7 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = TrackItSurfaceLight,
     secondaryContainer = TrackItSurfaceVariantLight,
     onSecondaryContainer = TrackItNavy,
-    tertiary = TrackItAmber,
+    tertiary = Color(0xFF8A4B08),
     onTertiary = TrackItNavy,
     tertiaryContainer = TrackItAmberTint,
     onTertiaryContainer = TrackItNavy,
@@ -31,7 +31,7 @@ private val LightColorScheme = lightColorScheme(
     onSurface = TrackItTextLight,
     surfaceVariant = TrackItSurfaceVariantLight,
     onSurfaceVariant = TrackItTextMutedLight,
-    outline = TrackItOutlineLight,
+    outline = Color(0xFF8A94A6),
     outlineVariant = TrackItSurfaceVariantLight
 )
 
