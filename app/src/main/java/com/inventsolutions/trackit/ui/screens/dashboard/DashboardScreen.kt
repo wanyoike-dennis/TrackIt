@@ -769,7 +769,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             DashboardMetricCard(
-                                title = "Spent today",
+                                title = "TODAY’S SPENDING",
                                 value = formatKes(todaySpent),
                                 detail = if (todayTransactions.isEmpty()) "No spending yet" else "${todayTransactions.size} transaction${if (todayTransactions.size == 1) "" else "s"}",
                                 symbol = "↘",
@@ -777,7 +777,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 modifier = Modifier.weight(1f)
                             )
                             DashboardMetricCard(
-                                title = "Income today",
+                                title = "TODAY’S INCOME",
                                 value = formatKes(todayIncome),
                                 detail = if (todayIncome == 0L) "Nothing recorded yet" else "Money received",
                                 symbol = "↗",
@@ -1400,7 +1400,7 @@ private fun OverviewCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("MY MONEY", color = Color(0xFFB8C2D1),
                         style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
-                    Text("Financial overview", color = mutedText, style = MaterialTheme.typography.labelSmall)
+                    Text("Monthly overview", color = mutedText, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Surface(color = monthPillBackground, shape = RoundedCornerShape(50)) {
@@ -1431,8 +1431,8 @@ private fun OverviewCard(
         HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OverviewStat("INCOME", income, "income", Color(0xFF6EE7B7), Modifier.weight(1f))
-            OverviewStat("SPENDING", spent, "expense", Color(0xFFFFB86B), Modifier.weight(1f))
+            OverviewStat("MONTHLY INCOME", income, "income", Color(0xFF6EE7B7), Modifier.weight(1f))
+            OverviewStat("MONTHLY SPENDING", spent, "expense", Color(0xFFFFB86B), Modifier.weight(1f))
         }
     }
 }
