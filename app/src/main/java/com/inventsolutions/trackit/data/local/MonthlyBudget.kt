@@ -19,5 +19,7 @@ data class MonthlyBudget(
     companion object {
         const val ONE_TIME = "ONE_TIME"
         const val RECURRING = "DAILY_ALLOWANCE"
+        const val SAVINGS_ALLOCATION = "SAVINGS_ALLOCATION"
+        const val SAVINGS_CATEGORY = "__SAVINGS_ALLOCATION__"
     }
 }
