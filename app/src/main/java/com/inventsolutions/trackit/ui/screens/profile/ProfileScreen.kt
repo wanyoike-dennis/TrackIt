@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
-import com.inventsolutions.trackit.ui.theme.TrackItEmerald
+import com.inventsolutions.trackit.ui.theme.MaterialTheme.colorScheme.primary
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
@@ -144,7 +144,7 @@ fun ProfileScreen(
                         fullName.ifBlank { "Your profile" },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
                         when {
@@ -169,7 +169,7 @@ fun ProfileScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.08f)
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.08f)
                 ) {
                     PersonalInformationScreen(
                         onBack = ::closePersonalInformation,
@@ -245,7 +245,7 @@ fun ProfileScreen(
             Text(
                 "VERSION 1.0",
                 style = MaterialTheme.typography.labelSmall,
-                color = TrackItEmerald
+                color = MaterialTheme.colorScheme.primary
             )
         }
         Spacer(Modifier.size(4.dp))
