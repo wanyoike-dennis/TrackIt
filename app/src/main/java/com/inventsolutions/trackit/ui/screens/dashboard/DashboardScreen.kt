@@ -210,6 +210,19 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     val monthFinancialEntries = uiState.financialEntries.filter {
         it.createdAtEpochMillis >= monthStart && it.createdAtEpochMillis < nextMonthStart
     }
+    val savingsRecordIds = uiState.financialRecords
+        .filter { it.type in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT) }
+        .map { it.id }
+        .toSet()
+    val monthlySavingsActual = monthFinancialEntries
+        .filter { it.financialRecordId in savingsRecordIds }
+        .sumOf {
+            when (it.entryType) {
+                FinancialRecordEntry.CONTRIBUTION -> it.amountMinor
+                FinancialRecordEntry.WITHDRAWAL -> -it.amountMinor
+                else -> 0L
+            }
+        }
     val allIncome = uiState.transactions
         .filter { it.type == MoneyTransaction.INCOME }
         .sumOf { it.amountMinor }
@@ -394,7 +407,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
         .groupBy { it.category.lowercase(Locale.getDefault()) }
         .mapValues { (_, items) -> items.sumOf { it.amountMinor } }
-    val budgetAlerts = uiState.budgets.flatMap { budget ->
+    val budgetAlerts = uiState.budgets
+        .filter { it.budgetType != com.inventsolutions.trackit.data.local.MonthlyBudget.SAVINGS_ALLOCATION }
+        .flatMap { budget ->
         val key = budget.category.lowercase(Locale.getDefault())
         val monthlyCategorySpend = monthSpendByCategory[key] ?: 0L
         val dailyCategorySpend = todaySpendByCategory[key] ?: 0L
@@ -531,6 +546,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     monthLabel = monthLabel,
                     budgets = uiState.budgets,
                     monthlyIncome = monthlyIncome,
+                    monthlySavingsActual = monthlySavingsActual,
                     spendingByCategory = monthTransactions
                         .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
                         .groupBy { it.category.lowercase(Locale.getDefault()) }
