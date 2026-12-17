@@ -460,6 +460,7 @@ fun ReportScreen(
                             ReportSummaryRow("Money owed to you", totalOwedToMe)
                         }
                     }
+                    }
                 }
             }
         }
