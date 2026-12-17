@@ -129,8 +129,8 @@ fun ProfileScreen(
         Text("DATA & STORAGE", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         ProfileOption(
-            title = "M-Pesa SMS import",
-            description = "Detect new M-Pesa confirmations for your review",
+            title = "Bank & M-Pesa SMS import",
+            description = "Manage detection of supported bank and M-Pesa confirmations",
             icon = { Text("K", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge) },
             onClick = onOpenMpesaImport
         )
