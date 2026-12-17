@@ -233,6 +233,12 @@ fun ReportScreen(
         .map { name -> CategorySpend(name, (regularCategorySpending[name] ?: 0L) + (allowanceCategorySpending[name] ?: 0L)) }
         .sortedByDescending { it.amount }
     val totalCategorySpend = categorySpending.sumOf { it.amount }
+    val hasMonthlyTrendData = monthTrends.any { it.second > 0L || it.third > 0L }
+    val hasPeriodComparisonData = current.isNotEmpty() || currentEntries.isNotEmpty() ||
+        previous.isNotEmpty() || previousEntries.isNotEmpty()
+    val hasSavingsData = savingsGoals.isNotEmpty() || savingsAccounts.isNotEmpty()
+    val hasDebtData = personalDebts.isNotEmpty() || debtsOwedToMe.isNotEmpty() || fulizaOutstanding > 0L
+    val hasAnyReportData = transactions.isNotEmpty() || financialEntries.isNotEmpty() || financialRecords.isNotEmpty()
     val periodLabel = when (selectedPeriod) {
         ReportPeriod.TODAY -> "Today"; ReportPeriod.THIS_WEEK -> "This week"
         ReportPeriod.THIS_MONTH -> "This month"; ReportPeriod.ALL_TIME -> "All time"
@@ -261,6 +267,20 @@ fun ReportScreen(
                 Text("Financial performance at a glance.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (!hasAnyReportData) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Your reports will appear here", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("Add an income or expense transaction to start seeing your financial activity and charts.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -280,7 +300,8 @@ fun ReportScreen(
                 }
             }
         }
-        item {
+        if (current.isNotEmpty() || currentEntries.isNotEmpty() || selectedPeriod == ReportPeriod.ALL_TIME &&
+            (transactions.isNotEmpty() || financialEntries.isNotEmpty())) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Financial overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
@@ -299,20 +320,17 @@ fun ReportScreen(
             }
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Spending analysis", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Category breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        if (categorySpending.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Spending analysis", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Category breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
-        }
-        item {
-            if (categorySpending.isEmpty()) {
-                Text("No spending recorded for this period.", modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
+            item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         ReportDonutChart(
@@ -338,8 +356,9 @@ fun ReportScreen(
                     }
                 }
             }
+            }
         }
-        item {
+        if (hasMonthlyTrendData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Income & expense trends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -360,7 +379,7 @@ fun ReportScreen(
                 }
             }
         }
-        item {
+        if (hasPeriodComparisonData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Period comparison", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
@@ -379,10 +398,11 @@ fun ReportScreen(
             }
         }
 
-        item {
+        if (hasSavingsData || hasDebtData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Savings & debt progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (hasSavingsData) {
                         Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         ReportSummaryRow("Total saved", totalSaved)
@@ -411,7 +431,9 @@ fun ReportScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (hasDebtData) {
+                        if (hasSavingsData) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("DEBT", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         ReportSummaryRow("Personal debt repaid", personalDebtRepaid)
@@ -433,6 +455,7 @@ fun ReportScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             ReportSummaryRow("Money owed to you", totalOwedToMe)
                         }
+                    }
                 }
             }
         }
