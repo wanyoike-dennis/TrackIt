@@ -356,7 +356,6 @@ fun ReportScreen(
                     }
                 }
             }
-            }
         }
         if (hasMonthlyTrendData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
