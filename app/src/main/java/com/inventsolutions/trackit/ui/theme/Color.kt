@@ -29,6 +29,6 @@ val TrackItTextDark = Color(0xFFF8FAFC)
 val TrackItTextMutedDark = Color(0xFFB8C2D1)
 val TrackItOutlineDark = Color(0xFF475467)
 
-val TrackItExpense = Color(0xFFDC5353)
+val TrackItExpense = Color(0xFFB42318)
 val TrackItExpenseTintLight = Color(0xFFFDECEC)
 val TrackItExpenseTintDark = Color(0xFF44262D)
