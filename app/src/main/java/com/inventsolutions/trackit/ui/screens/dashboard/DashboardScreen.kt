@@ -1588,8 +1588,13 @@ private fun CompactCashFlowEmptyState() {
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                TrackItIcon(R.drawable.ic_lucide_chart, null,
-                    MaterialTheme.colorScheme.primary, Modifier.size(21.dp), 21.dp)
+                TrackItIcon(
+                    iconRes = R.drawable.ic_lucide_chart,
+                    contentDescription = "Cash flow",
+                    modifier = Modifier.size(21.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                    size = 21.dp
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Your cash flow starts here", style = MaterialTheme.typography.titleSmall,
@@ -2000,7 +2005,9 @@ private fun DashboardLightPreview() {
             income = 3_200_000,
             spent = 1_358_000,
             available = 1_842_000,
-            monthlyNet = 1_842_000
+            monthlyNet = 1_842_000,
+            balancesVisible = true,
+            onToggleBalances = {}
         )
     }
 }
@@ -2014,7 +2021,9 @@ private fun DashboardDarkPreview() {
             income = 3_200_000,
             spent = 1_358_000,
             available = 1_842_000,
-            monthlyNet = 1_842_000
+            monthlyNet = 1_842_000,
+            balancesVisible = true,
+            onToggleBalances = {}
         )
     }
 }
