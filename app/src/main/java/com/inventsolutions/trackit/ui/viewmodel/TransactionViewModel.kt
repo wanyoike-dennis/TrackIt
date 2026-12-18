@@ -507,7 +507,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             try {
-                categoryRepository.ensureCategory(trimmed)
+                val existingCategory = categoryRepository.findByName(trimmed, ExpenseCategory.EXPENSE)
+                if (existingCategory?.isActive == false) {
+                    categoryRepository.activateCategory(existingCategory.id)
+                } else if (existingCategory == null) {
+                    categoryRepository.ensureCategory(trimmed, ExpenseCategory.EXPENSE)
+                }
                 if (budgetLimitMinor != null) {
                     budgetRepository.save(
                         MonthlyBudget(
