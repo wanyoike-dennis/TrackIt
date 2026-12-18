@@ -3,6 +3,7 @@ package com.inventsolutions.trackit.ui.screens.transactions
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,13 +125,14 @@ private fun activityCategoryIcon(event: ActivityEvent): Int {
     }
 }
 
-private fun historyKes(amountMinor: Long): String {
+private fun historyKes(amountMinor: Long, showSign: Boolean = false): String {
     val absolute = abs(amountMinor)
     val formatter = NumberFormat.getNumberInstance(Locale("en", "KE")).apply {
         maximumFractionDigits = 2
         minimumFractionDigits = if (absolute % 100L == 0L) 0 else 2
     }
-    return "KSh " + formatter.format(absolute / 100.0)
+    val sign = if (!showSign || amountMinor == 0L) "" else if (amountMinor > 0L) "+" else "-"
+    return "$sign KSh ${formatter.format(absolute / 100.0)}".replace("$sign KSh", if (sign.isEmpty()) "KSh" else "$sign" + "KSh")
 }
 
 
@@ -366,19 +368,39 @@ fun TransactionHistoryScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             shape = RoundedCornerShape(18.dp)
         ) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Income", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(historyKes(filteredIncome), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        historyKes(filteredIncome, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
                 }
-                Column(Modifier.weight(1f)) {
+                Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Expenses", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(historyKes(filteredExpenses), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        historyKes(-filteredExpenses, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1
+                    )
                 }
-                Column(Modifier.weight(1f)) {
+                Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Net", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text((if (filteredNet >= 0) "+ " else "− ") + historyKes(filteredNet), style = MaterialTheme.typography.titleSmall,
-                        color = if (filteredNet >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Text(
+                        historyKes(filteredNet, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = if (filteredNet >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -429,7 +451,7 @@ fun TransactionHistoryScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        (if (dayNet > 0L) "+" else if (dayNet < 0L) "−" else "") + historyKes(dayNet),
+                                        historyKes(dayNet, showSign = true),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = dayNetColor
@@ -444,7 +466,7 @@ fun TransactionHistoryScreen(
                                         )
                                     }
                                     val positive = event.positive
-                                    val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else (if (positive) "+ " else "− ") + historyKes(event.amountMinor)
+                                    val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else historyKes(if (positive) event.amountMinor else -event.amountMinor, showSign = true)
                                     Row(
                                         modifier = Modifier.fillMaxWidth()
                                             .clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event }
@@ -496,7 +518,7 @@ fun TransactionHistoryScreen(
                                         Text(
                                             amount,
                                             color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1
                                         )
