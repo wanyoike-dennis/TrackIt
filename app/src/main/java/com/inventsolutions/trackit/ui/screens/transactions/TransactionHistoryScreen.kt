@@ -132,7 +132,7 @@ private fun historyKes(amountMinor: Long, showSign: Boolean = false): String {
         minimumFractionDigits = if (absolute % 100L == 0L) 0 else 2
     }
     val sign = if (!showSign || amountMinor == 0L) "" else if (amountMinor > 0L) "+" else "-"
-    return "$sign KSh ${formatter.format(absolute / 100.0)}".replace("$sign KSh", if (sign.isEmpty()) "KSh" else "$sign" + "KSh")
+    return "${sign}KSh ${formatter.format(absolute / 100.0)}"
 }
 
 
