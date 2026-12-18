@@ -543,17 +543,7 @@ fun BudgetScreen(
                             Text("Savings goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text("Build your future fund", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
                         }
-                        if (savingsPlan == null) {
-                            TextButton(onClick = {
-                                isSavingsForm = true
-                                editingBudgetId = null
-                                category = MonthlyBudget.SAVINGS_CATEGORY
-                                amount = ""
-                                budgetType = MonthlyBudget.ONE_TIME
-                                validation = null
-                                showBudgetForm = true
-                            }) { Text("Set goal") }
-                        } else {
+                        if (savingsPlan != null) {
                             Box {
                                 IconButton(onClick = { savingsOptionsExpanded = true }) {
                                     Text("⋮", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
