@@ -37,7 +37,8 @@ fun CategoryManagementScreen(
     onClearError: () -> Unit,
     onCreate: (String, String, Long?) -> Unit,
     onRename: (Long, String) -> Unit,
-    onDeactivate: (Long) -> Unit
+    onDeactivate: (Long) -> Unit,
+    onRestore: (Long) -> Unit
 ) {
     var selectedType by remember { mutableStateOf(ExpenseCategory.EXPENSE) }
     var showCreate by remember { mutableStateOf(false) }
@@ -57,7 +58,8 @@ fun CategoryManagementScreen(
     val active = categories.filter { it.transactionType == selectedType && it.isActive }
     val parents = active.filter { it.parentCategoryId == null }.sortedBy { it.name.lowercase() }
     val children = active.filter { it.parentCategoryId != null }
-    val inactiveCount = categories.count { it.transactionType == selectedType && !it.isActive }
+    val inactiveCategories = categories.filter { it.transactionType == selectedType && !it.isActive }
+        .sortedBy { it.name.lowercase() }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,9 +134,23 @@ fun CategoryManagementScreen(
                 }
             }
         }
-        if (inactiveCount > 0) {
+        if (inactiveCategories.isNotEmpty()) {
+            Text("Hidden categories", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            inactiveCategories.forEach { hidden ->
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(hidden.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (hidden.parentCategoryId == null) "Main category" else "Subcategory",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { onRestore(hidden.id) }) { Text("Restore") }
+                }
+            }
             Text(
-                "$inactiveCount hidden ${if (inactiveCount == 1) "category" else "categories"} · historical transactions are retained",
+                "Hidden categories are excluded from new entries. Historical transactions remain available in reports.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
