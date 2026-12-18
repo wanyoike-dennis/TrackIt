@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MoneyTransaction::class, MonthlyBudget::class, ExpenseCategory::class, FinancialRecord::class, FinancialRecordEntry::class, RecurringTransaction::class, FinancialAccount::class, AccountTransfer::class, AccountReconciliation::class, PendingMpesaTransaction::class, MpesaImportReference::class],
-    version = 18,
+    version = 19,
     exportSchema = false
 )
 abstract class TrackItDatabase : RoomDatabase() {
@@ -270,12 +270,80 @@ abstract class TrackItDatabase : RoomDatabase() {
             }
         }
 
+
+        // Seed defaults for both brand-new databases and existing version-18 installs.
+        private fun seedDefaultCategories(database: SupportSQLiteDatabase) {
+            fun insertCategory(name: String, type: String, parent: String? = null, icon: String = "category") {
+                val normalized = name.trim().lowercase()
+                if (parent == null) {
+                    database.execSQL(
+                        "INSERT OR IGNORE INTO expense_categories (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis) VALUES (?, ?, ?, NULL, ?, 1, 1, ?)",
+                        arrayOf(name, normalized, type, icon, System.currentTimeMillis())
+                    )
+                } else {
+                    database.execSQL(
+                        """INSERT OR IGNORE INTO expense_categories
+                            (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis)
+                            VALUES (?, ?, ?, (SELECT id FROM expense_categories WHERE transactionType = ? AND normalizedName = ? LIMIT 1), ?, 1, 1, ?)""".trimIndent(),
+                        arrayOf(name, normalized, type, type, parent.trim().lowercase(), icon, System.currentTimeMillis())
+                    )
+                    database.execSQL(
+                        """UPDATE expense_categories
+                           SET parentCategoryId = (
+                               SELECT id FROM expense_categories
+                               WHERE transactionType = ? AND normalizedName = ?
+                               LIMIT 1
+                           )
+                           WHERE transactionType = ? AND normalizedName = ?""".trimIndent(),
+                        arrayOf(type, parent.trim().lowercase(), type, normalized)
+                    )
+                }
+            }
+
+            val expenseGroups = listOf(
+                "Housing" to listOf("Rent", "Electricity", "Water", "Repairs"),
+                "Food & Dining" to listOf("Groceries", "Restaurants", "Snacks"),
+                "Transport" to listOf("Public transport", "Fuel", "Taxi", "Vehicle maintenance"),
+                "Personal & Lifestyle" to listOf("Clothing", "Hair & Beauty", "Entertainment"),
+                "Health" to listOf("Medication", "Hospital", "Medical insurance"),
+                "Communication" to listOf("Airtime", "Data", "Internet"),
+                "Education" to listOf("School fees", "Books", "Training"),
+                "Financial Obligations" to listOf("Loan repayment", "Fuliza", "Okoa Jahazi", "Bank charges"),
+                "Family & Social" to listOf("Family support", "Gifts", "Donations"),
+                "Shopping & Household" to listOf("Electronics", "Furniture", "Household supplies"),
+                "Other" to listOf("Miscellaneous")
+            )
+            expenseGroups.forEach { (parent, children) ->
+                insertCategory(parent, "EXPENSE", icon = parent.lowercase().replace(" & ", "-").replace(" ", "-"))
+                children.forEach { child -> insertCategory(child, "EXPENSE", parent, "subcategory") }
+            }
+
+            listOf(
+                "Salary", "Business income", "Freelance income", "Rental income",
+                "Investment returns", "Gifts received", "Other income"
+            ).forEach { name -> insertCategory(name, "INCOME", icon = "income") }
+        }
+
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                seedDefaultCategories(database)
+            }
+        }
+
+        private val DEFAULT_CATEGORY_CALLBACK = object : RoomDatabase.Callback() {
+            override fun onCreate(database: SupportSQLiteDatabase) {
+                super.onCreate(database)
+                seedDefaultCategories(database)
+            }
+        }
+
         @Volatile private var INSTANCE: TrackItDatabase? = null
 
         fun getInstance(context: Context): TrackItDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, TrackItDatabase::class.java, "trackit_database")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                    .addCallback(DEFAULT_CATEGORY_CALLBACK)
                     .build()
                     .also { INSTANCE = it }
             }
