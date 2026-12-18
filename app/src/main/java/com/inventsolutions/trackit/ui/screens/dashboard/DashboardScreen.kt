@@ -66,7 +66,6 @@ import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
 import com.inventsolutions.trackit.ui.theme.TrackItBackgroundDark
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
-import com.inventsolutions.trackit.ui.theme.TrackItNavyElevated
 import com.inventsolutions.trackit.ui.theme.TrackItTheme
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -1998,8 +1997,7 @@ private fun MiniBudget(
     accent: Color, modifier: Modifier = Modifier
 ) {
     Card(modifier, shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(spent, style = MaterialTheme.typography.titleMedium,
