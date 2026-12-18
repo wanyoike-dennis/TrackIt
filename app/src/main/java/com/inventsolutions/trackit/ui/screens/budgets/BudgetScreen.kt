@@ -4,6 +4,7 @@ import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.StrokeCap
@@ -25,15 +26,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +81,7 @@ fun BudgetScreen(
     var showBudgetForm by remember { mutableStateOf(false) }
     var isSavingsForm by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var categorySearch by remember { mutableStateOf("") }
 
     val availableExpenseCategories = expenseCategories
         .filter { it.transactionType == ExpenseCategory.EXPENSE && it.isActive }
@@ -109,6 +108,7 @@ fun BudgetScreen(
     fun closeForm() {
         showBudgetForm = false
         categoryMenuExpanded = false
+        categorySearch = ""
         category = ""
         amount = ""
         validation = null
@@ -137,6 +137,78 @@ fun BudgetScreen(
                 closeForm()
             }
         }
+    }
+
+    if (categoryMenuExpanded) {
+        val matchingCategories = availableExpenseCategories.filter {
+            it.contains(categorySearch.trim(), ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = { categoryMenuExpanded = false },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Choose category", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Select the expense category you want to set a budget for.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = categorySearch,
+                        onValueChange = { categorySearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search categories") }
+                    )
+                    if (matchingCategories.isEmpty()) {
+                        Text(
+                            "No matching categories found.",
+                            modifier = Modifier.padding(vertical = 18.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(matchingCategories, key = { it }) { categoryName ->
+                                val selected = categoryName.equals(category, ignoreCase = true)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                        category = categoryName
+                                        categoryMenuExpanded = false
+                                        categorySearch = ""
+                                        validation = null
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(categoryName, modifier = Modifier.weight(1f), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                        if (selected) {
+                                            Text("Selected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showBudgetForm) {
@@ -173,29 +245,45 @@ fun BudgetScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!isSavingsForm) {
-                        Box(Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = { if (editingBudgetId == null) categoryMenuExpanded = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = editingBudgetId == null,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "EXPENSE CATEGORY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = editingBudgetId == null && availableExpenseCategories.isNotEmpty()) {
+                                        categorySearch = ""
+                                        categoryMenuExpanded = true
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Text(category.ifBlank { "Select an expense category" }, modifier = Modifier.weight(1f))
-                                Text(if (editingBudgetId == null) "⌄" else "")
-                            }
-                            DropdownMenu(
-                                expanded = categoryMenuExpanded,
-                                onDismissRequest = { categoryMenuExpanded = false },
-                                modifier = Modifier.fillMaxWidth(0.88f)
-                            ) {
-                                availableExpenseCategories.forEach { categoryName ->
-                                    DropdownMenuItem(
-                                        text = { Text(categoryName) },
-                                        onClick = {
-                                            category = categoryName
-                                            categoryMenuExpanded = false
-                                            validation = null
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            category.ifBlank { "Choose a category" },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = if (category.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                                            color = if (category.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (category.isBlank()) {
+                                            Text("Select from your existing expense categories", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
+                                    }
+                                    Text(
+                                        if (editingBudgetId == null) "Choose  ›" else "Selected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
