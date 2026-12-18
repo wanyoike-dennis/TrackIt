@@ -35,7 +35,15 @@ val FinanceTypography = Typography(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        fontFeatureSettings = "lnum, tnum"
+    ),
+    titleSmall = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontFeatureSettings = "lnum, tnum"
     ),
     bodyMedium = TextStyle(
         fontFamily = DmSans,
@@ -47,6 +55,7 @@ val FinanceTypography = Typography(
         fontFamily = DmSans,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp
+        lineHeight = 14.sp,
+        fontFeatureSettings = "lnum, tnum"
     )
 )
