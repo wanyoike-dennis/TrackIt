@@ -669,7 +669,7 @@ fun ReportScreen(
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Category breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall,
+                            Text("${if (categoryBreakdownMode == "MAIN") "Main category" else "Subcategory"} breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold)
