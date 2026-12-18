@@ -71,7 +71,7 @@ fun TrackItTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = FinanceTypography,
         content = content
     )
 }
