@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.MonthlyBudget
@@ -102,6 +103,11 @@ fun BudgetScreen(
             ?: selected.name
     } ?: category
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
+    val daysLeft = (daysInMonth - Calendar.getInstance().get(Calendar.DAY_OF_MONTH)).coerceAtLeast(0)
+    val compactMonthLabel = monthLabel.split(" ").let { parts ->
+        if (parts.size >= 2) "${parts.first().take(3).lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }} ${parts.last()}"
+        else monthLabel
+    }
     val savingsPlan = budgets.firstOrNull { it.budgetType == MonthlyBudget.SAVINGS_ALLOCATION }
     val expenseBudgets = budgets
         .filter { it.budgetType != MonthlyBudget.SAVINGS_ALLOCATION }
@@ -432,11 +438,22 @@ fun BudgetScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("YOUR FINANCES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text(if (section == "Goals") "Savings goals" else "Envelopes", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                    Text(monthLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (section == "Goals") "Savings goals" else "Budgets",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "$compactMonthLabel · ${daysLeft}d left",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Button(
                     onClick = {
@@ -448,10 +465,10 @@ fun BudgetScreen(
                         isSavingsForm = section == "Goals"
                         showBudgetForm = true
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_chart_pie, null, size = 22.dp)
-                    Text(if (section == "Goals") " Set goal" else " Add budget")
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimary)
+                    Text(" New")
                 }
             }
         }
@@ -667,38 +684,45 @@ fun BudgetScreen(
                 val dailyExceeded = budget.budgetType == MonthlyBudget.RECURRING && todaySpent > dailyLimit
                 val monthlyExceeded = spent > budget.limitMinor
                 val statusColor = when {
-                    monthlyExceeded || dailyExceeded -> MaterialTheme.colorScheme.error
-                    percent >= 80 -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.primary
+                    monthlyExceeded || dailyExceeded || percent > 95 -> Color(0xFFDC5B52)
+                    percent > 75 -> Color(0xFFB7791F)
+                    else -> Color(0xFF16835D)
                 }
                 val statusText = when {
                     monthlyExceeded -> "Over limit"
                     dailyExceeded -> "Daily limit exceeded"
-                    percent >= 80 -> "Almost there"
+                    percent > 95 -> "Critical"
+                    percent > 75 -> "Near limit"
                     else -> "On track"
                 }
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.22f))
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(statusColor.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                                TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = statusColor, size = 24.dp)
-                            }
-                            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(budget.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(if (budget.budgetType == MonthlyBudget.RECURRING) "Daily allowance plan" else "Monthly spending plan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    if (budget.budgetType == MonthlyBudget.RECURRING) "Daily allowance" else "Monthly envelope",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(statusText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor)
-                                Text(percent.toString() + "%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = statusColor)
-                            }
+                            Text(
+                                statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor
+                            )
                             var optionsExpanded by remember(budget.id) { mutableStateOf(false) }
                             Box {
                                 IconButton(onClick = { optionsExpanded = true }) {
-                                    Text(
-                                        "⋮",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text("⋮", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = optionsExpanded,
@@ -727,60 +751,39 @@ fun BudgetScreen(
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                                    .padding(13.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text("SPENT SO FAR", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(formatKes(spent), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("SPENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatKes(spent), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                                    .padding(13.dp),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text("BUDGET LIMIT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(formatKes(budget.limitMinor), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("LIMIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatKes(budget.limitMinor), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("REMAINING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    formatKes(remaining),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusColor,
+                                    maxLines = 1
+                                )
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("MONTHLY PROGRESS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("$percent%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = statusColor)
+                                Text("MONTHLY PROGRESS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$percent%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = statusColor)
                             }
                             LinearProgressIndicator(
                                 progress = { progress },
-                                modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                                 color = statusColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    (if (remaining < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                                        .copy(alpha = 0.09f)
-                                )
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                if (remaining >= 0L) "REMAINING" else "OVER BUDGET",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                formatKes(abs(remaining)),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (remaining < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             )
                         }
                         if (budget.budgetType == MonthlyBudget.RECURRING) {
