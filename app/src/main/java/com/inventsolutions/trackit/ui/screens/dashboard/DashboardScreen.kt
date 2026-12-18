@@ -633,6 +633,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             } else if (selectedTab == "Reports") {
                 ReportScreen(
                     transactions = uiState.transactions,
+                    categories = uiState.expenseCategories,
                     financialRecords = uiState.financialRecords,
                     financialEntries = uiState.financialEntries,
                     recurringTransactions = uiState.recurringTransactions,
