@@ -332,27 +332,76 @@ fun TransactionHistoryScreen(
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 filtered.groupBy { DateFormat.getDateInstance(DateFormat.FULL).format(Date(it.dateMillis)) }.forEach { (dateLabel, events) ->
-                    item(key = "date-$dateLabel") {
-                        Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                    }
-                    items(events, key = { it.key }) { event ->
-                        val positive = event.positive
-                        val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else (if (positive) "+ " else "− ") + historyKes(event.amountMinor)
-                        Card(modifier = Modifier.fillMaxWidth().clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event },
-                            shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    Text(event.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(when (event.kind) { ActivityKind.INCOME -> "Income"; ActivityKind.EXPENSE -> "Expense"; ActivityKind.TRANSFER -> "Transfer"; ActivityKind.SAVINGS -> "Savings"; ActivityKind.DEBT -> "Debt" },
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    item(key = "date-group-$dateLabel") {
+                        val dayNet = events
+                            .filter { it.kind == ActivityKind.INCOME || it.kind == ActivityKind.EXPENSE }
+                            .sumOf { if (it.kind == ActivityKind.INCOME) it.amountMinor else -it.amountMinor }
+                        val dayNetColor = when {
+                            dayNet > 0L -> MaterialTheme.colorScheme.primary
+                            dayNet < 0L -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        dateLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        (if (dayNet > 0L) "+" else if (dayNet < 0L) "−" else "") + historyKes(dayNet),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = dayNetColor
+                                    )
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Text(amount, color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                events.forEachIndexed { index, event ->
+                                    if (index > 0) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                        )
+                                    }
+                                    val positive = event.positive
+                                    val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else (if (positive) "+ " else "− ") + historyKes(event.amountMinor)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event }
+                                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            if (event.subtitle.isNotBlank()) {
+                                                Text(event.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text(
+                                                when (event.kind) { ActivityKind.INCOME -> "Income"; ActivityKind.EXPENSE -> "Expense"; ActivityKind.TRANSFER -> "Transfer"; ActivityKind.SAVINGS -> "Savings"; ActivityKind.DEBT -> "Debt" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            amount,
+                                            color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
