@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +41,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +66,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.snapshotFlow
 
 private enum class TransactionTypeFilter { ALL, INCOME, EXPENSE, TRANSFERS, SAVINGS, DEBT }
 private enum class ActivityKind { INCOME, EXPENSE, TRANSFER, SAVINGS, DEBT }
@@ -175,7 +179,8 @@ fun TransactionHistoryScreen(
     errorMessage: String?,
     onBack: () -> Unit,
     onUpdate: (MoneyTransaction) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onScrollDirectionChanged: (Boolean) -> Unit = {}
 ) {
     var search by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf(TransactionTypeFilter.ALL) }
@@ -259,6 +264,17 @@ fun TransactionHistoryScreen(
     var selectedEvent by remember { mutableStateOf<ActivityEvent?>(null) }
     var editingTransaction by remember { mutableStateOf<MoneyTransaction?>(null) }
     var deleteCandidate by remember { mutableStateOf<MoneyTransaction?>(null) }
+    val activityListState = rememberLazyListState()
+
+    LaunchedEffect(activityListState) {
+        var previousPosition = 0
+        snapshotFlow { activityListState.firstVisibleItemIndex * 100_000 + activityListState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .collect { position ->
+                if (position != previousPosition) onScrollDirectionChanged(position > previousPosition)
+                previousPosition = position
+            }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -376,7 +392,12 @@ fun TransactionHistoryScreen(
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(
+                state = activityListState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 filtered.groupBy { DateFormat.getDateInstance(DateFormat.FULL).format(Date(it.dateMillis)) }.forEach { (dateLabel, events) ->
                     item(key = "date-group-$dateLabel") {
                         val dayNet = events
