@@ -21,7 +21,7 @@ interface ExpenseCategoryDao {
     @Query("SELECT * FROM expense_categories WHERE id = :categoryId LIMIT 1")
     suspend fun findById(categoryId: Long): ExpenseCategory?
 
-    @Query("UPDATE expense_categories SET isActive = 1 WHERE id = :categoryId")
+    @Query("UPDATE expense_categories SET isActive = 1 WHERE id = :categoryId OR parentCategoryId = :categoryId")
     suspend fun activate(categoryId: Long)
 
     @Query("UPDATE expense_categories SET isActive = 0 WHERE id = :categoryId OR parentCategoryId = :categoryId")
