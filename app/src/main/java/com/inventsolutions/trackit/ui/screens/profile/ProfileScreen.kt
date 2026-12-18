@@ -61,6 +61,7 @@ fun ProfileScreen(
     onCreateCategory: (String, String, Long?) -> Unit,
     onRenameCategory: (Long, String) -> Unit,
     onDeactivateCategory: (Long) -> Unit,
+    onRestoreCategory: (Long) -> Unit,
     recurringTransactions: List<RecurringTransaction>,
     onAddPayday: (String, Long, String, Long, Long, String) -> Unit,
     onUpdatePayday: (RecurringTransaction) -> Unit,
@@ -229,7 +230,8 @@ fun ProfileScreen(
                     onClearError = onClearCategoryError,
                     onCreate = onCreateCategory,
                     onRename = onRenameCategory,
-                    onDeactivate = onDeactivateCategory
+                    onDeactivate = onDeactivateCategory,
+                    onRestore = onRestoreCategory
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
