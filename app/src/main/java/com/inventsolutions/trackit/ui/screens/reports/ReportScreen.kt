@@ -1,6 +1,10 @@
 package com.inventsolutions.trackit.ui.screens.reports
 
 import com.inventsolutions.trackit.R
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import java.io.ByteArrayOutputStream
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -97,6 +101,92 @@ private fun reportKes(minor: Long): String {
     return (if (minor < 0L) "− " else "") + "KSh " + formatter.format(absolute / 100.0)
 }
 
+
+
+private fun createReportPdf(periodLabel: String, dateLabel: String, summary: List<Pair<String, String>>, sections: List<Pair<String, List<String>>>): ByteArray {
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 44f
+    val maxWidth = pageWidth - margin * 2
+    val bottom = pageHeight - 54f
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(18, 75, 68); textSize = 25f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val headingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(25, 55, 52); textSize = 14f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(55, 65, 65); textSize = 10.5f }
+    val valuePaint = Paint(bodyPaint).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val mutedPaint = Paint(bodyPaint).apply { color = android.graphics.Color.rgb(105, 115, 112); textSize = 9f }
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var canvas: android.graphics.Canvas? = null
+    var y = 0f
+
+    fun startPage() {
+        page?.let { document.finishPage(it) }
+        pageNumber++
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page!!.canvas
+        canvas!!.drawText("TRACKIT", margin, 35f, mutedPaint)
+        canvas!!.drawText("FINANCIAL REPORT", margin, 72f, titlePaint)
+        canvas!!.drawText("Page $pageNumber", pageWidth - margin - 42f, pageHeight - 25f, mutedPaint)
+        y = 104f
+    }
+    fun ensureSpace(height: Float) {
+        if (y + height > bottom) startPage()
+    }
+    fun writeWrapped(text: String, paint: Paint, indent: Float = 0f, gap: Float = 4f) {
+        var line = ""
+        for (word in text.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (line.isNotEmpty() && paint.measureText(candidate) > maxWidth - indent) {
+                ensureSpace(paint.textSize + gap)
+                canvas!!.drawText(line, margin + indent, y, paint)
+                y += paint.textSize + gap
+                line = word
+            } else line = candidate
+        }
+        if (line.isNotEmpty()) {
+            ensureSpace(paint.textSize + gap)
+            canvas!!.drawText(line, margin + indent, y, paint)
+            y += paint.textSize + gap
+        }
+    }
+    try {
+        startPage()
+        writeWrapped("$periodLabel  ·  $dateLabel", mutedPaint, gap = 5f)
+        writeWrapped("Generated " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date()), mutedPaint)
+        y += 12f
+        writeWrapped("FINANCIAL OVERVIEW", headingPaint, gap = 9f)
+        summary.forEach { (label, value) ->
+            ensureSpace(20f)
+            canvas!!.drawText(label, margin, y, bodyPaint)
+            canvas!!.drawText(value, pageWidth - margin - valuePaint.measureText(value), y, valuePaint)
+            y += 19f
+        }
+        y += 10f
+        sections.forEach { (heading, rows) ->
+            ensureSpace(34f)
+            writeWrapped(heading.uppercase(Locale.getDefault()), headingPaint, gap = 8f)
+            if (rows.isEmpty()) writeWrapped("No records for this section.", mutedPaint, indent = 8f)
+            else rows.forEach { writeWrapped("• $it", bodyPaint, indent = 8f, gap = 5f) }
+            y += 12f
+        }
+        document.finishPage(page!!)
+        page = null
+        val output = ByteArrayOutputStream()
+        document.writeTo(output)
+        return output.toByteArray()
+    } finally {
+        page?.let { document.finishPage(it) }
+        document.close()
+    }
+}
+
 private fun reportDayStart(source: Calendar): Calendar = (source.clone() as Calendar).apply {
     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }
@@ -155,11 +245,19 @@ fun ReportScreen(
     var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
     val context = LocalContext.current
     var pendingCsv by remember { mutableStateOf("") }
+    var pendingPdf by remember { mutableStateOf(ByteArray(0)) }
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(pendingCsv) }
+        }
+    }
+    val pdfExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(pendingPdf) }
         }
     }
     val nowMillis = System.currentTimeMillis()
@@ -524,12 +622,62 @@ fun ReportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Export report", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Save the selected period as a CSV file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Export the selected period as a detailed PDF or spreadsheet-friendly CSV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         pendingCsv = transactionCsv(current, currentEntries, financialRecords)
-                        exportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.csv")
+                        exportLauncher.launch("TrackIt_Report_\${periodLabel.replace(" ", "_")}.csv")
                     }, modifier = Modifier.fillMaxWidth()) {
                         TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save CSV report")
+                    }
+                    OutlinedButton(onClick = {
+                        val dateFormat = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+                        val activityRows = buildList {
+                            current.sortedBy { it.dateEpochMillis }.forEach { transaction ->
+                                add("\${dateFormat.format(Date(transaction.dateEpochMillis))} · \${transaction.type} · \${transaction.category.ifBlank { "Uncategorized" }} · \${transaction.description.ifBlank { transaction.paymentMethod }} · \${reportKes(transaction.amountMinor)}")
+                            }
+                            currentEntries.sortedBy { it.createdAtEpochMillis }.forEach { entry ->
+                                val record = financialRecords.firstOrNull { it.id == entry.financialRecordId }
+                                if (record?.type != FinancialRecord.CLIENT_RECEIVABLE) {
+                                    add("\${dateFormat.format(Date(entry.createdAtEpochMillis))} · \${entry.entryType} · \${record?.title ?: "Financial plan"} · \${entry.note.ifBlank { "—" }} · \${reportKes(entry.amountMinor)}")
+                                }
+                            }
+                        }
+                        val savingsRows = (savingsGoals + savingsAccounts).map { record ->
+                            "\${record.title}: \${reportKes(record.currentMinor)} saved" +
+                                if (record.targetMinor > 0L) " of \${reportKes(record.targetMinor)} target" else ""
+                        }
+                        val debtRows = buildList {
+                            personalDebts.forEach { record ->
+                                add("\${record.title}: \${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} outstanding")
+                            }
+                            if (fulizaOutstanding > 0L) add("Fuliza: \${reportKes(fulizaOutstanding)} outstanding")
+                            debtsOwedToMe.forEach { record ->
+                                add("\${record.title}: \${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} owed to you")
+                            }
+                        }
+                        val categoryRows = categorySpending.map { category ->
+                            val share = if (totalCategorySpend > 0L) category.amount.toDouble() / totalCategorySpend * 100.0 else 0.0
+                            "\${category.name}: \${reportKes(category.amount)} (\${String.format(Locale.US, "%.1f", share)}%)"
+                        }
+                        val summaryRows = listOf(
+                            "Income" to reportKes(income),
+                            "Expenses" to reportKes(expenses),
+                            "Net cash movement" to reportKes(net),
+                            "Total saved" to reportKes(totalSaved),
+                            "Savings goal targets" to reportKes(savingsTarget),
+                            "Personal debt outstanding" to reportKes(personalDebtOutstanding),
+                            "Fuliza outstanding" to reportKes(fulizaOutstanding),
+                            "Money owed to you" to reportKes(totalOwedToMe)
+                        )
+                        pendingPdf = createReportPdf(periodLabel, dateLabel, summaryRows, listOf(
+                            "Spending breakdown" to categoryRows,
+                            "Savings" to savingsRows,
+                            "Debt & money owed" to debtRows,
+                            "Transaction activity" to activityRows
+                        ))
+                        pdfExportLauncher.launch("TrackIt_Report_\${periodLabel.replace(" ", "_")}.pdf")
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save PDF report")
                     }
                 }
             }
