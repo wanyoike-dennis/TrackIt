@@ -294,7 +294,8 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         ensureSpace(42f)
         y += 5f
         canvas!!.drawText(heading.uppercase(Locale.getDefault()), margin, y, brandPaint)
-        y += 17f
+        // Keep a clear gap between the section title and the table column headings.
+        y += 34f
         when (heading) {
             "Spending breakdown" -> drawTable(
                 listOf("Category", "Amount (KES)", "Share"),
@@ -346,7 +347,8 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
     try {
         startPage()
         canvas!!.drawText("FINANCIAL OVERVIEW", margin, y, brandPaint)
-        y += 12f
+        // Separate the overview label from the first row of summary blocks.
+        y += 30f
         drawSummaryBlocks(summary)
         sections.forEach { (heading, rows) ->
             if (rows.isEmpty()) {
