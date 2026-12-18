@@ -68,7 +68,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.snapshotFlow
+import androidx.compose.runtime.snapshotFlow
 
 private enum class TransactionTypeFilter { ALL, INCOME, EXPENSE, TRANSFERS, SAVINGS, DEBT }
 private enum class ActivityKind { INCOME, EXPENSE, TRANSFER, SAVINGS, DEBT }
