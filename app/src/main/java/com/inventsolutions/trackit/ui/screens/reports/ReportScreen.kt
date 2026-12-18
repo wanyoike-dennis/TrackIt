@@ -659,6 +659,9 @@ fun ReportScreen(
                             val share = if (totalCategorySpend > 0L) category.amount.toDouble() / totalCategorySpend * 100.0 else 0.0
                             "${category.name}: ${reportKes(category.amount)} (${String.format(Locale.US, "%.1f", share)}%)"
                         }
+                        val allowanceRows = allowancePlans.map { plan ->
+                            "${plan.title}: ${reportKes(plan.currentMinor)} used of ${reportKes(plan.targetMinor)}"
+                        }
                         val summaryRows = listOf(
                             "Income" to reportKes(income),
                             "Expenses" to reportKes(expenses),
@@ -671,6 +674,7 @@ fun ReportScreen(
                         )
                         pendingPdf = createReportPdf(periodLabel, dateLabel, summaryRows, listOf(
                             "Spending breakdown" to categoryRows,
+                            "Allowance overview" to allowanceRows,
                             "Savings" to savingsRows,
                             "Debt & money owed" to debtRows,
                             "Transaction activity" to activityRows
