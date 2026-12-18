@@ -923,14 +923,54 @@ fun ReportScreen(
         }
         if (allowancePlans.isNotEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Allowance overview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Planning limits, not additional expenses.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AllowanceSummaryRow("Total limits", allowanceLimitTotal)
-                        AllowanceSummaryRow("Used", allowanceSpentTotal)
-                        AllowanceSummaryRow("Remaining", allowanceRemainingTotal)
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Allowance overview", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("Planning limits, not additional expenses.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val allowanceProgress = if (allowanceLimitTotal > 0L) {
+                        (allowanceSpentTotal.toFloat() / allowanceLimitTotal.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Used ${reportKes(allowanceSpentTotal)}",
+                            style = MaterialTheme.typography.labelMedium)
+                        Text("${(allowanceProgress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold)
+                    }
+                    LinearProgressIndicator(
+                        progress = { allowanceProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    allowancePlans.forEachIndexed { index, plan ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val planProgress = if (plan.targetMinor > 0L) {
+                            (plan.currentMinor.toFloat() / plan.targetMinor.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(plan.title, modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium)
+                                Text("${reportKes(plan.currentMinor)} / ${reportKes(plan.targetMinor)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            LinearProgressIndicator(
+                                progress = { planProgress },
+                                modifier = Modifier.fillMaxWidth().height(4.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -942,13 +982,15 @@ fun ReportScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Export report", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Export the selected period as a detailed PDF or spreadsheet-friendly CSV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = {
-                        pendingCsv = transactionCsv(current, currentEntries, financialRecords)
-                        exportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.csv")
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save CSV report")
-                    }
-                    OutlinedButton(onClick = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            pendingCsv = transactionCsv(current, currentEntries, financialRecords)
+                            exportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.csv")
+                        }, modifier = Modifier.weight(1f)) {
+                            TrackItIcon(R.drawable.ic_lucide_download, null)
+                            Text("CSV")
+                        }
+                        OutlinedButton(onClick = {
                         val dateFormat = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
                         val activityRows = buildList {
                             current.sortedBy { it.dateEpochMillis }.forEach { transaction ->
@@ -999,8 +1041,10 @@ fun ReportScreen(
                             "Transaction activity" to activityRows
                         ))
                         pdfExportLauncher.launch(pdfFileName)
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save PDF report")
+                        }, modifier = Modifier.weight(1f)) {
+                            TrackItIcon(R.drawable.ic_lucide_download, null)
+                            Text("PDF")
+                        }
                     }
                 }
             }
