@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
+import com.inventsolutions.trackit.data.local.ExpenseCategory
 import com.inventsolutions.trackit.data.local.FinancialAccount
 import com.inventsolutions.trackit.data.local.RecurringTransaction
 
@@ -54,6 +55,12 @@ fun ProfileScreen(
     onAutoBackupEnabledChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
     accounts: List<FinancialAccount>,
+    categories: List<ExpenseCategory>,
+    categoryError: String?,
+    onClearCategoryError: () -> Unit,
+    onCreateCategory: (String, String, Long?) -> Unit,
+    onRenameCategory: (Long, String) -> Unit,
+    onDeactivateCategory: (Long) -> Unit,
     recurringTransactions: List<RecurringTransaction>,
     onAddPayday: (String, Long, String, Long, Long, String) -> Unit,
     onUpdatePayday: (RecurringTransaction) -> Unit,
@@ -209,6 +216,23 @@ fun ProfileScreen(
         }
 
         SettingsSection(title = "FINANCIAL DATA") {
+            ExpandableSettingsRow(
+                title = "Categories",
+                subtitle = "Organize income and expenses into main categories and subcategories",
+                icon = { Text("▦", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                expanded = expandedSection == "categories",
+                onClick = { expandedSection = if (expandedSection == "categories") null else "categories" }
+            ) {
+                CategoryManagementScreen(
+                    categories = categories,
+                    errorMessage = categoryError,
+                    onClearError = onClearCategoryError,
+                    onCreate = onCreateCategory,
+                    onRename = onRenameCategory,
+                    onDeactivate = onDeactivateCategory
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ExpandableSettingsRow(
                 title = "Payday Automation",
                 subtitle = "Automatically record expected salary or regular income",
