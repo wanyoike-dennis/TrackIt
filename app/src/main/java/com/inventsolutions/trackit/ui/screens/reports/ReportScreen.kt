@@ -1271,7 +1271,7 @@ private fun ReportComparisonRow(label: String, current: Long, previous: Long) {
     }
     val deltaLabel = when {
         difference == 0L -> "No change"
-        previous == 0L -> "↑ New · +${reportKes(difference)}"
+        previous == 0L -> (if (difference > 0L) "↑ New · +" else "↓ New · −") + reportKes(kotlin.math.abs(difference))
         else -> (if (difference > 0L) "↑ " else "↓ ") + reportKes(kotlin.math.abs(difference)) + " · $percentage"
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
