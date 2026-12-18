@@ -91,12 +91,12 @@ private fun parseHistoryAmount(value: String): Long? = runCatching {
         .longValueExact()
 }.getOrNull()?.takeIf { it > 0L }
 
-private val kenyanRecipientPhoneRegex = Regex("""(?<!\\d)(?:\\+?254|0)(?:7\\d{8}|1\\d{8})(?!\\d)""")
+private val kenyanRecipientPhoneRegex = Regex("""(?<!\d)(?:\\+?254|0)(?:7\d{8}|1\d{8})(?!\d)""")
 
 private fun cleanActivityText(value: String): String = value
     .replace(kenyanRecipientPhoneRegex, "")
-    .replace(Regex("""\\s+([·,|])"""), "$1")
-    .replace(Regex("""([·,|])\\s*([·,|])"""), "$1")
+    .replace(Regex("""\s+([·,|])"""), "$1")
+    .replace(Regex("""([·,|])\s*([·,|])"""), "$1")
     .trim(' ', '-', ':', '·', ',', '|')
 
 private fun activityCategoryIcon(event: ActivityEvent): Int {
