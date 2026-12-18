@@ -457,7 +457,7 @@ fun BudgetScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Button(
+                IconButton(
                     onClick = {
                         editingBudgetId = null
                         category = if (section == "Goals") MonthlyBudget.SAVINGS_CATEGORY else ""
@@ -467,14 +467,17 @@ fun BudgetScreen(
                         isSavingsForm = section == "Goals"
                         showBudgetForm = true
                     },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF047857),
-                        contentColor = Color.White
-                    )
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp, tint = Color.White)
-                    Text(" New")
+                    TrackItIcon(
+                        R.drawable.ic_lucide_plus,
+                        "Add budget or savings goal",
+                        size = 21.dp,
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
                 }
             }
         }
@@ -653,11 +656,19 @@ fun BudgetScreen(
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Start with a simple envelope", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("Choose a category to prepare your first monthly limit. You can enter the amount next.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        listOf("Transport", "Groceries", "Data & Airtime").forEach { template ->
+                        listOf("Groceries & Food", "Transport & Fare", "Data & Airtime").forEach { template ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable {
-                                    val match = availableExpenseCategories.firstOrNull { it.name.equals(template, true) }
-                                        ?: availableExpenseCategories.firstOrNull { it.name.contains(template, true) }
+                                    val aliases = when (template) {
+                                        "Groceries & Food" -> listOf("Groceries", "Food")
+                                        "Transport & Fare" -> listOf("Transport", "Fare")
+                                        else -> listOf("Data & Airtime", "Airtime", "Data")
+                                    }
+                                    val match = availableExpenseCategories.firstOrNull { candidate ->
+                                        aliases.any { candidate.name.equals(it, true) }
+                                    } ?: availableExpenseCategories.firstOrNull { candidate ->
+                                        aliases.any { candidate.name.contains(it, true) }
+                                    }
                                     category = match?.name ?: template
                                     amount = "0"
                                     editingBudgetId = null
