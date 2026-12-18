@@ -16,7 +16,7 @@ import org.json.JSONObject
  * credentials, tokens and hardware identifiers are deliberately excluded.
  */
 object TrackItBackupManager {
-    private const val FORMAT_VERSION = 4
+    private const val FORMAT_VERSION = 5
     private const val PROFILE_PREFS = "trackit_personal_profile"
     private const val APPEARANCE_PREFS = "trackit_appearance"
 
@@ -177,6 +177,20 @@ object TrackItBackupManager {
                             else -> error("Backup contains an unsupported value.")
                         }
                     }
+                    // Older backups predate category hierarchy and stable category links.
+                    // Supply compatible defaults so they remain restorable after schema upgrades.
+                    when (table) {
+                        "expense_categories" -> {
+                            if (!values.containsKey("transactionType")) values.put("transactionType", "EXPENSE")
+                            if (!values.containsKey("parentCategoryId")) values.putNull("parentCategoryId")
+                            if (!values.containsKey("iconKey")) values.put("iconKey", "category")
+                            if (!values.containsKey("isActive")) values.put("isActive", 1)
+                            if (!values.containsKey("isSystem")) values.put("isSystem", 0)
+                        }
+                        "transactions", "recurring_transactions" -> {
+                            if (!values.containsKey("categoryId")) values.putNull("categoryId")
+                        }
+                    }
                     require(values.size() > 0) { "Backup contains an empty row." }
                     require(sqlDb.insert(table, SQLiteDatabase.CONFLICT_ABORT, values) != -1L) {
                         "Could not restore $table."
@@ -184,6 +198,37 @@ object TrackItBackupManager {
                     restoredRows++
                 }
             }
+
+            // Older backups contain category names but not category IDs. Rebuild links
+            // from the restored names without changing the original transaction records.
+            sqlDb.execSQL("""
+                INSERT OR IGNORE INTO expense_categories
+                (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis)
+                SELECT category, lower(trim(category)), type, NULL, 'category', 1, 0,
+                       CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM transactions
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+                GROUP BY type, lower(trim(category))
+            """.trimIndent())
+            sqlDb.execSQL("""
+                UPDATE transactions SET categoryId = (
+                    SELECT id FROM expense_categories
+                    WHERE transactionType = transactions.type
+                      AND normalizedName = lower(trim(transactions.category))
+                    LIMIT 1
+                )
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+            """.trimIndent())
+            sqlDb.execSQL("""
+                UPDATE recurring_transactions SET categoryId = (
+                    SELECT id FROM expense_categories
+                    WHERE transactionType = recurring_transactions.type
+                      AND normalizedName = lower(trim(recurring_transactions.category))
+                    LIMIT 1
+                )
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+            """.trimIndent())
+
                 // SharedPreferences and SQLite cannot participate in one native transaction.
                 // Apply preferences before committing SQLite, then compensate with the
                 // captured values if either preference write or the DB commit fails.
