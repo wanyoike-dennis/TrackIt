@@ -234,6 +234,13 @@ fun ReportScreen(
         .map { name -> CategorySpend(name, (regularCategorySpending[name] ?: 0L) + (allowanceCategorySpending[name] ?: 0L)) }
         .sortedByDescending { it.amount }
     val totalCategorySpend = categorySpending.sumOf { it.amount }
+    // Keep the chart and legend readable when a period contains many spending categories.
+    // The five largest categories remain visible; all remaining categories are combined as Other.
+    val chartCategorySpending = if (categorySpending.size > 6) {
+        categorySpending.take(5) + CategorySpend("Other", categorySpending.drop(5).sumOf { it.amount })
+    } else {
+        categorySpending
+    }
     val hasMonthlyTrendData = monthTrends.any { it.second > 0L || it.third > 0L }
     val hasPeriodComparisonData = current.isNotEmpty() || currentEntries.isNotEmpty() ||
         previous.isNotEmpty() || previousEntries.isNotEmpty()
@@ -343,13 +350,20 @@ fun ReportScreen(
                             Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold)
                         }
+                        if (categorySpending.size > 6) {
+                            Text(
+                                "Showing the top 5 categories; remaining spending is grouped under Other.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ReportDonutChart(
-                                values = categorySpending.map { it.amount },
+                                values = chartCategorySpending.map { it.amount },
                                 colors = reportChartColors(),
                                 modifier = Modifier.weight(1.8f).aspectRatio(1f)
                             )
@@ -358,7 +372,7 @@ fun ReportScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 val chartColors = reportChartColors()
-                                categorySpending.forEachIndexed { index, category ->
+                                chartCategorySpending.forEachIndexed { index, category ->
                                     val share = if (totalCategorySpend > 0L) category.amount.toFloat() / totalCategorySpend else 0f
                                     Row(
                                         Modifier.fillMaxWidth(),
