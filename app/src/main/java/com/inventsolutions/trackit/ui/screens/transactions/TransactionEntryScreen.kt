@@ -345,7 +345,8 @@ fun TransactionEntryScreen(
                             Text(category.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
                             Text("⌄")
                         }
-                        AlertDialog(
+                        if (categoryMenuExpanded) {
+                            AlertDialog(
                             onDismissRequest = { categoryMenuExpanded = false; categorySearch = "" },
                             title = {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -428,7 +429,8 @@ fun TransactionEntryScreen(
                             dismissButton = {
                                 OutlinedButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) { Text("Cancel") }
                             }
-                        )
+                            )
+                        }
                         if (selectedBudget != null) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
