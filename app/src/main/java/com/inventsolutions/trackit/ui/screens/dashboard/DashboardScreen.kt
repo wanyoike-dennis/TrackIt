@@ -134,7 +134,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
     var selectedTab by remember { mutableStateOf("Home") }
     var activitySection by remember { mutableStateOf("Activity") }
-    var budgetsSection by remember { mutableStateOf("Budgets") }
+    var budgetsSection by remember { mutableStateOf("Envelopes") }
     var showLogOptions by remember { mutableStateOf(false) }
     var logFabExtended by remember { mutableStateOf(true) }
     var openTransferOnAccounts by remember { mutableStateOf(false) }
@@ -617,8 +617,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             val viewingReports =
                 (selectedTab == "Activity" && activitySection == "Reports") ||
                     (selectedTab == "Budgets" && budgetsSection == "Reports")
-            if (entryType == null && !viewingReports &&
-                selectedTab in setOf("Home", "Activity", "Budgets", "Accounts")) {
+            if (entryType == null && selectedTab != "Budgets" && !viewingReports &&
+                selectedTab in setOf("Home", "Activity", "Accounts")) {
                 if (selectedTab == "Activity" && !logFabExtended) {
                     FloatingActionButton(
                         onClick = { showLogOptions = true },
@@ -736,13 +736,13 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 Column(Modifier.fillMaxSize()) {
                     SectionSegmentedTabs(
                         selected = budgetsSection,
-                        options = listOf("Budgets", "Reports"),
+                        options = listOf("Envelopes", "Goals"),
                         onSelected = { budgetsSection = it }
                     )
                     Box(Modifier.weight(1f)) {
-                        if (budgetsSection == "Budgets") {
                             BudgetScreen(
                                 monthLabel = monthLabel,
+                                section = budgetsSection,
                                 budgets = uiState.budgets,
                                 expenseCategories = uiState.expenseCategories,
                                 monthlyIncome = monthlyIncome,
@@ -759,21 +759,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 onDeleteBudget = viewModel::deleteBudget,
                                 onBackToHome = { selectedTab = "Home" }
                             )
-                        } else {
-                            ReportScreen(
-                                transactions = uiState.transactions,
-                                categories = uiState.expenseCategories,
-                                financialRecords = uiState.financialRecords,
-                                financialEntries = uiState.financialEntries,
-                                recurringTransactions = uiState.recurringTransactions,
-                                accounts = uiState.accounts,
-                                onBackToHome = { budgetsSection = "Budgets"; selectedTab = "Home" },
-                                onAddRecurringTransaction = viewModel::addRecurringTransaction,
-                                onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
-                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction,
-                                onOpenSavingsGoals = { selectedTab = "Money" }
-                            )
-                        }
                     }
                 }
             } else if (selectedTab == "Profile") {
