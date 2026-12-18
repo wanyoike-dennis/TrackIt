@@ -811,6 +811,5 @@ fun BudgetScreen(
             }
         }
         }
-        }
     }
 }
