@@ -87,11 +87,19 @@ fun BudgetScreen(
     var categorySearch by remember { mutableStateOf("") }
 
     val availableExpenseCategories = expenseCategories
-        .filter { it.transactionType == ExpenseCategory.EXPENSE && it.isActive }
-        .map { it.name.trim() }
-        .filter { it.isNotBlank() }
-        .distinctBy { it.lowercase(Locale.ROOT) }
-        .sortedBy { it.lowercase(Locale.ROOT) }
+        .filter { it.transactionType == ExpenseCategory.EXPENSE && it.isActive && it.name.isNotBlank() }
+        .distinctBy { it.id }
+    val expenseCategoryById = availableExpenseCategories.associateBy { it.id }
+    val rootExpenseCategories = availableExpenseCategories
+        .filter { it.parentCategoryId == null }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+    val selectedExpenseCategory = availableExpenseCategories.firstOrNull {
+        it.name.equals(category, ignoreCase = true)
+    }
+    val selectedCategoryPath = selectedExpenseCategory?.let { selected ->
+        expenseCategoryById[selected.parentCategoryId]?.name?.let { parent -> "$parent › ${selected.name}" }
+            ?: selected.name
+    } ?: category
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
     val savingsPlan = budgets.firstOrNull { it.budgetType == MonthlyBudget.SAVINGS_ALLOCATION }
     val expenseBudgets = budgets
@@ -131,7 +139,7 @@ fun BudgetScreen(
         val savedType = if (isSavingsForm) MonthlyBudget.SAVINGS_ALLOCATION else budgetType
         when {
             savedCategory.isBlank() -> validation = "Select an expense category."
-            !isSavingsForm && editingBudgetId == null && availableExpenseCategories.none { it.equals(savedCategory, true) } -> validation = "Choose a category from the list."
+            !isSavingsForm && editingBudgetId == null && availableExpenseCategories.none { it.name.equals(savedCategory, true) } -> validation = "Choose a category from the list."
             budgets.any { it.id != editingBudgetId && it.category.trim().equals(savedCategory.trim(), ignoreCase = true) } ->
                 validation = "A budget for this category already exists this month."
             minor == null || minor <= 0L -> validation = "Enter a valid amount greater than zero."
@@ -143,16 +151,19 @@ fun BudgetScreen(
     }
 
     if (categoryMenuExpanded) {
-        val matchingCategories = availableExpenseCategories.filter {
-            it.contains(categorySearch.trim(), ignoreCase = true)
+        val search = categorySearch.trim()
+        val matchingRoots = rootExpenseCategories.filter { parent ->
+            val children = availableExpenseCategories.filter { it.parentCategoryId == parent.id }
+            parent.name.contains(search, ignoreCase = true) ||
+                children.any { it.name.contains(search, ignoreCase = true) }
         }
         AlertDialog(
             onDismissRequest = { categoryMenuExpanded = false },
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Choose category", fontWeight = FontWeight.Bold)
+                    Text("Choose expense subgroup", fontWeight = FontWeight.Bold)
                     Text(
-                        "Select the expense category you want to set a budget for.",
+                        "Choose the specific type of spending. Subgroups are shown under their main category.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -165,39 +176,80 @@ fun BudgetScreen(
                         onValueChange = { categorySearch = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Search categories") }
+                        label = { Text("Search categories and subgroups") }
                     )
-                    if (matchingCategories.isEmpty()) {
+                    if (matchingRoots.isEmpty()) {
                         Text(
-                            "No matching categories found.",
+                            "No matching categories or subgroups found.",
                             modifier = Modifier.padding(vertical = 18.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            items(matchingCategories, key = { it }) { categoryName ->
-                                val selected = categoryName.equals(category, ignoreCase = true)
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                                        category = categoryName
-                                        categoryMenuExpanded = false
-                                        categorySearch = ""
-                                        validation = null
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(categoryName, modifier = Modifier.weight(1f), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                                        if (selected) {
-                                            Text("Selected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            items(matchingRoots, key = { it.id }) { parent ->
+                                val children = availableExpenseCategories
+                                    .filter { it.parentCategoryId == parent.id }
+                                    .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
+                                    .sortedBy { it.name.lowercase(Locale.ROOT) }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        parent.name.uppercase(Locale.ROOT),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (children.isEmpty()) {
+                                        val selected = parent.name.equals(category, ignoreCase = true)
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                                category = parent.name
+                                                categoryMenuExpanded = false
+                                                categorySearch = ""
+                                                validation = null
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(parent.name, fontWeight = FontWeight.SemiBold)
+                                                    Text("General ${parent.name.lowercase()} expenses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                if (selected) Text("Selected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
+                                    } else {
+                                        children.forEach { subgroup ->
+                                            val selected = subgroup.name.equals(category, ignoreCase = true)
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                                    category = subgroup.name
+                                                    categoryMenuExpanded = false
+                                                    categorySearch = ""
+                                                    validation = null
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text("↳", color = MaterialTheme.colorScheme.primary)
+                                                    Column(Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(subgroup.name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                                        Text("Under ${parent.name}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    if (selected) Text("Selected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -273,13 +325,13 @@ fun BudgetScreen(
                                 ) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            category.ifBlank { "Choose a category" },
+                                            selectedCategoryPath.ifBlank { "Choose a category" },
                                             style = MaterialTheme.typography.bodyLarge,
                                             fontWeight = if (category.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
                                             color = if (category.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                                         )
                                         if (category.isBlank()) {
-                                            Text("Select from your existing expense categories", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Choose the specific subgroup that matches the expense", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     Text(
