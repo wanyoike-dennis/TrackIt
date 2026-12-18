@@ -1524,7 +1524,7 @@ private fun OverviewCard(
         Spacer(Modifier.height(8.dp))
         Surface(color = Color.White.copy(alpha = 0.09f), shape = RoundedCornerShape(10.dp)) {
             Text(
-                "This month  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(abs(monthlyNet)).removePrefix("KSh ")} net",
+                if (balancesVisible) "This month  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(abs(monthlyNet)).removePrefix("KSh ")} net" else "This month  •••••• net",
                 Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                 color = mutedText, style = MaterialTheme.typography.labelMedium
             )
