@@ -85,6 +85,8 @@ import com.inventsolutions.trackit.ui.screens.profile.PersonalInformationScreen
 import com.inventsolutions.trackit.ui.screens.profile.MpesaSmsSettingsScreen
 import com.inventsolutions.trackit.ui.screens.profile.BackupRestoreScreen
 import com.inventsolutions.trackit.ui.viewmodel.TransactionViewModel
+import com.inventsolutions.trackit.notifications.AutomaticBackup
+import android.content.Intent
 
 private data class ActivityItem(
     val title: String,
@@ -138,6 +140,32 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     var notice by remember { mutableStateOf(false) }
     var noticeMessage by remember { mutableStateOf("") }
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    var autoBackupFolder by remember { mutableStateOf(AutomaticBackup.folder(context)) }
+    var autoBackupEnabled by remember { mutableStateOf(AutomaticBackup.enabled(context)) }
+    var autoBackupStatus by remember {
+        mutableStateOf(AutomaticBackup.lastResult(context).let { result ->
+            val time = AutomaticBackup.lastTime(context)
+            if (time > 0L) "$result · " + SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(time)) else result
+        })
+    }
+    val autoBackupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                AutomaticBackup.setFolder(context, uri)
+                autoBackupFolder = uri.toString()
+                autoBackupEnabled = true
+                autoBackupStatus = "Weekly backups enabled. First backup is scheduled in 7 days."
+            }.onFailure {
+                noticeMessage = "Couldn't access that folder. Please choose another folder."
+                notice = true
+            }
+        }
+    }
     val createBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -642,6 +670,16 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     },
                     onRestoreBackup = {
                         restoreBackupLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+                    },
+                    autoBackupFolder = autoBackupFolder,
+                    autoBackupEnabled = autoBackupEnabled,
+                    autoBackupStatus = autoBackupStatus,
+                    onChooseAutoBackupFolder = { autoBackupFolderLauncher.launch(null) },
+                    onAutoBackupEnabledChanged = { enabled ->
+                        AutomaticBackup.setEnabled(context, enabled)
+                        autoBackupEnabled = enabled
+                        autoBackupStatus = if (enabled) "Weekly backups enabled. Next backup is scheduled in 7 days."
+                            else "Automatic backups are paused."
                     },
                     smsImportContent = { onClose ->
                         MpesaSmsSettingsScreen(
