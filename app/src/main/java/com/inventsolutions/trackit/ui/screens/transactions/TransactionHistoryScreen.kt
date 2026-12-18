@@ -267,11 +267,14 @@ fun TransactionHistoryScreen(
     val activityListState = rememberLazyListState()
 
     LaunchedEffect(activityListState) {
-        var previousPosition = 0
-        snapshotFlow { activityListState.firstVisibleItemIndex * 100_000 + activityListState.firstVisibleItemScrollOffset }
+        var previousPosition = 0 to 0
+        onScrollDirectionChanged(false)
+        snapshotFlow { activityListState.firstVisibleItemIndex to activityListState.firstVisibleItemScrollOffset }
             .distinctUntilChanged()
             .collect { position ->
-                if (position != previousPosition) onScrollDirectionChanged(position > previousPosition)
+                val scrollingDown = position.first > previousPosition.first ||
+                    (position.first == previousPosition.first && position.second > previousPosition.second)
+                if (position != previousPosition) onScrollDirectionChanged(scrollingDown)
                 previousPosition = position
             }
     }
