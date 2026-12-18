@@ -125,10 +125,9 @@ fun TransactionEntryScreen(
     val isIncome = type == MoneyTransaction.INCOME
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
     val categoryType = if (isIncome) ExpenseCategory.INCOME else ExpenseCategory.EXPENSE
+    // Main categories and subcategories are both valid transaction choices.
     val selectableCategories = expenseCategories.filter { category ->
-        category.transactionType == categoryType &&
-            category.isActive &&
-            expenseCategories.none { it.parentCategoryId == category.id }
+        category.transactionType == categoryType && category.isActive
     }
     val categoryNames = (
         selectableCategories.map { it.name } +
@@ -351,7 +350,11 @@ fun TransactionEntryScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text(name)
+                                            val selectedCategory = selectableCategories.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                                            val parentName = selectedCategory?.parentCategoryId?.let { parentId ->
+                                                selectableCategories.firstOrNull { it.id == parentId }?.name
+                                            }
+                                            Text(parentName?.let { "$it · $name" } ?: name)
                                             val budget = budgets.firstOrNull { it.category.equals(name, ignoreCase = true) }
                                             if (budget != null) {
                                                 Text(
