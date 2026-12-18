@@ -3,6 +3,7 @@ package com.inventsolutions.trackit.ui.screens.transactions
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.inventsolutions.trackit.data.local.MoneyTransaction
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
@@ -88,6 +90,30 @@ private fun parseHistoryAmount(value: String): Long? = runCatching {
         .setScale(0, RoundingMode.HALF_UP)
         .longValueExact()
 }.getOrNull()?.takeIf { it > 0L }
+
+private val kenyanRecipientPhoneRegex = Regex("""(?<!\\d)(?:\\+?254|0)(?:7\\d{8}|1\\d{8})(?!\\d)""")
+
+private fun cleanActivityText(value: String): String = value
+    .replace(kenyanRecipientPhoneRegex, "")
+    .replace(Regex("""\\s+([·,|])"""), "$1")
+    .replace(Regex("""([·,|])\\s*([·,|])"""), "$1")
+    .trim(' ', '-', ':', '·', ',', '|')
+
+private fun activityCategoryIcon(event: ActivityEvent): Int {
+    val category = event.transaction?.category.orEmpty().lowercase(Locale.ROOT)
+    return when {
+        event.kind == ActivityKind.TRANSFER -> R.drawable.ic_lucide_repeat
+        event.kind == ActivityKind.SAVINGS -> R.drawable.ic_lucide_piggy_bank
+        event.kind == ActivityKind.DEBT -> R.drawable.ic_lucide_landmark
+        event.kind == ActivityKind.INCOME -> R.drawable.ic_lucide_trending_up
+        category.contains("rent") || category.contains("home") || category.contains("house") -> R.drawable.ic_lucide_house
+        category.contains("bank") || category.contains("loan") || category.contains("debt") -> R.drawable.ic_lucide_landmark
+        category.contains("transport") || category.contains("fuel") || category.contains("travel") -> R.drawable.ic_lucide_activity
+        category.contains("saving") -> R.drawable.ic_lucide_piggy_bank
+        category.contains("transfer") -> R.drawable.ic_lucide_repeat
+        else -> R.drawable.ic_lucide_receipt
+    }
+}
 
 private fun historyKes(amountMinor: Long): String {
     val absolute = abs(amountMinor)
@@ -158,8 +184,14 @@ fun TransactionHistoryScreen(
     val allEvents = buildList {
         transactions.forEach { tx ->
             val kind = if (tx.type == MoneyTransaction.INCOME) ActivityKind.INCOME else ActivityKind.EXPENSE
-            add(ActivityEvent("tx-${tx.id}", kind, tx.description.ifBlank { tx.category },
-                listOf(tx.category, tx.paymentMethod).filter { it.isNotBlank() }.joinToString(" · "), tx.amountMinor, tx.dateEpochMillis, positive = kind == ActivityKind.INCOME, transaction = tx))
+            val rawTitle = tx.description.ifBlank { tx.category }
+            val phone = (rawTitle + " " + tx.paymentMethod).let { kenyanRecipientPhoneRegex.find(it)?.value }
+            val title = cleanActivityText(rawTitle).ifBlank { tx.category }
+            val details = listOf(phone, tx.category, tx.paymentMethod)
+                .filter { !it.isNullOrBlank() }
+                .distinct()
+                .joinToString(" · ")
+            add(ActivityEvent("tx-${tx.id}", kind, title, details, tx.amountMinor, tx.dateEpochMillis, positive = kind == ActivityKind.INCOME, transaction = tx))
         }
         accountTransfers.forEach { transfer ->
             val from = accountNames[transfer.fromAccountId] ?: "Account"
@@ -379,26 +411,57 @@ fun TransactionHistoryScreen(
                                     Row(
                                         modifier = Modifier.fillMaxWidth()
                                             .clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event }
-                                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                            if (event.subtitle.isNotBlank()) {
-                                                Text(event.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Surface(
+                                            modifier = Modifier.size(36.dp),
+                                            shape = RoundedCornerShape(11.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                TrackItIcon(
+                                                    activityCategoryIcon(event),
+                                                    null,
+                                                    tint = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    size = 19.dp
+                                                )
                                             }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
                                             Text(
-                                                when (event.kind) { ActivityKind.INCOME -> "Income"; ActivityKind.EXPENSE -> "Expense"; ActivityKind.TRANSFER -> "Transfer"; ActivityKind.SAVINGS -> "Savings"; ActivityKind.DEBT -> "Debt" },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                event.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                event.subtitle.ifBlank {
+                                                    when (event.kind) {
+                                                        ActivityKind.INCOME, ActivityKind.EXPENSE -> event.transaction?.category.orEmpty()
+                                                        ActivityKind.TRANSFER -> "Account movement"
+                                                        ActivityKind.SAVINGS -> "Savings activity"
+                                                        ActivityKind.DEBT -> "Debt activity"
+                                                    }
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
                                             amount,
                                             color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
                                         )
                                     }
                                 }
