@@ -108,6 +108,7 @@ fun BudgetScreen(
 
     fun closeForm() {
         showBudgetForm = false
+        categoryMenuExpanded = false
         category = ""
         amount = ""
         validation = null
@@ -128,7 +129,7 @@ fun BudgetScreen(
         when {
             savedCategory.isBlank() -> validation = "Select an expense category."
             !isSavingsForm && editingBudgetId == null && availableExpenseCategories.none { it.equals(savedCategory, true) } -> validation = "Choose a category from the list."
-            budgets.any { it.id != editingBudgetId && it.category.equals(savedCategory, ignoreCase = true) } ->
+            budgets.any { it.id != editingBudgetId && it.category.trim().equals(savedCategory.trim(), ignoreCase = true) } ->
                 validation = "A budget for this category already exists this month."
             minor == null || minor <= 0L -> validation = "Enter a valid amount greater than zero."
             else -> {
