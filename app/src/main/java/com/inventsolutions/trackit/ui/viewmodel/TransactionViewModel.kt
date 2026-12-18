@@ -380,9 +380,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         return try {
             val normalizedCategory = category.trim()
-            if (type == MoneyTransaction.EXPENSE) {
-                categoryRepository.ensureCategory(normalizedCategory)
-            }
+            val categoryId = categoryRepository.ensureCategory(normalizedCategory, type)
             val transaction = MoneyTransaction(
                 type = type,
                 amountMinor = amountMinor,
@@ -391,7 +389,8 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                 paymentMethod = paymentMethod,
                 dateEpochMillis = dateEpochMillis,
                 allowanceRecordId = if (type == MoneyTransaction.EXPENSE) allowanceRecordId else null,
-                accountId = accountId
+                accountId = accountId,
+                categoryId = categoryId
             )
             val stateBeforeSave = _uiState.value
             database.withTransaction {
