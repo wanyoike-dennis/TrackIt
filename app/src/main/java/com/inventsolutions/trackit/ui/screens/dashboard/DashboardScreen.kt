@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -131,6 +132,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     val profileInitials = profileName.split(" ").filter { it.isNotBlank() }.take(2)
         .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
     var selectedTab by remember { mutableStateOf("Home") }
+    var activitySection by remember { mutableStateOf("Activity") }
+    var budgetsSection by remember { mutableStateOf("Budgets") }
+    var showLogOptions by remember { mutableStateOf(false) }
     val smsImportOnboardingPreferences = remember {
         context.getSharedPreferences("trackit_sms_import_onboarding", android.content.Context.MODE_PRIVATE)
     }
@@ -508,57 +512,95 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         )
     }
 
+    if (showLogOptions) {
+        AlertDialog(
+            onDismissRequest = { showLogOptions = false },
+            title = { Text("Log a transaction") },
+            text = { Text("Choose what you want to record.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLogOptions = false
+                    viewModel.clearError()
+                    entryType = MoneyTransaction.INCOME
+                }) { Text("Income") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showLogOptions = false
+                        viewModel.clearError()
+                        entryType = MoneyTransaction.EXPENSE
+                    }) { Text("Expense") }
+                    TextButton(onClick = { showLogOptions = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (entryType == null && selectedTab != "Profile" && selectedTab != "PersonalInformation" && selectedTab != "Backup" && selectedTab != "Appearance") {
+            if (entryType == null && selectedTab !in setOf("Profile", "PersonalInformation", "Backup", "Appearance")) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                         .navigationBarsPadding(),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 9.dp,
+                    shadowElevation = 6.dp,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("Home", "Activity", "Budgets", "Reports", "Accounts", "Money").forEach { tab ->
+                        listOf("Home", "Activity", "Budgets", "Accounts").forEach { tab ->
                             val selected = selectedTab == tab
                             val activeColor = MaterialTheme.colorScheme.primary
                             val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
                             Column(
                                 modifier = Modifier.weight(1f)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(
-                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        if (selected) MaterialTheme.colorScheme.secondaryContainer
                                         else Color.Transparent
                                     )
                                     .clickable { selectedTab = tab }
-                                    .padding(horizontal = 2.dp, vertical = 9.dp),
+                                    .padding(horizontal = 3.dp, vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 TrackItNavigationIcon(
                                     destination = tab,
-                                    color = if (selected) activeColor else inactiveColor,
-                                    modifier = Modifier.size(24.dp)
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else inactiveColor,
+                                    modifier = Modifier.size(23.dp)
                                 )
                                 Text(
                                     text = tab,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) activeColor else inactiveColor,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else inactiveColor,
                                     maxLines = 1
                                 )
                             }
                         }
                     }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (entryType == null && selectedTab in setOf("Home", "Activity", "Budgets", "Accounts")) {
+                ExtendedFloatingActionButton(
+                    onClick = { showLogOptions = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text("+", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Log", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -601,50 +643,84 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     }
                 )
             } else if (selectedTab == "Activity") {
-                TransactionHistoryScreen(
-                    transactions = uiState.transactions,
-                    financialRecords = uiState.financialRecords,
-                    financialEntries = uiState.financialEntries,
-                    accountTransfers = uiState.accountTransfers,
-                    accounts = uiState.accounts,
-                    errorMessage = uiState.errorMessage,
-                    onBack = { selectedTab = "Home"; viewModel.clearError() },
-                    onUpdate = viewModel::updateTransaction,
-                    onDelete = viewModel::deleteTransaction
-                )
+                Column(Modifier.fillMaxSize()) {
+                    SectionSegmentedTabs(
+                        selected = activitySection,
+                        options = listOf("Activity", "Reports"),
+                        onSelected = { activitySection = it }
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (activitySection == "Activity") {
+                            TransactionHistoryScreen(
+                                transactions = uiState.transactions,
+                                financialRecords = uiState.financialRecords,
+                                financialEntries = uiState.financialEntries,
+                                accountTransfers = uiState.accountTransfers,
+                                accounts = uiState.accounts,
+                                errorMessage = uiState.errorMessage,
+                                onBack = { selectedTab = "Home"; viewModel.clearError() },
+                                onUpdate = viewModel::updateTransaction,
+                                onDelete = viewModel::deleteTransaction
+                            )
+                        } else {
+                            ReportScreen(
+                                transactions = uiState.transactions,
+                                categories = uiState.expenseCategories,
+                                financialRecords = uiState.financialRecords,
+                                financialEntries = uiState.financialEntries,
+                                recurringTransactions = uiState.recurringTransactions,
+                                accounts = uiState.accounts,
+                                onBackToHome = { activitySection = "Activity"; selectedTab = "Home" },
+                                onAddRecurringTransaction = viewModel::addRecurringTransaction,
+                                onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
+                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction
+                            )
+                        }
+                    }
+                }
             } else if (selectedTab == "Budgets") {
-                BudgetScreen(
-                    monthLabel = monthLabel,
-                    budgets = uiState.budgets,
-                    expenseCategories = uiState.expenseCategories,
-                    monthlyIncome = monthlyIncome,
-                    monthlySavingsActual = monthlySavingsActual,
-                    spendingByCategory = monthTransactions
-                        .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
-                        .groupBy { it.category.lowercase(Locale.getDefault()) }
-                        .mapValues { (_, items) -> items.sumOf { it.amountMinor } },
-                    spendingTodayByCategory = todayTransactions
-                        .filter { it.allowanceRecordId == null }
-                        .groupBy { it.category.lowercase(Locale.getDefault()) }
-                        .mapValues { (_, items) -> items.sumOf { it.amountMinor } },
-                    onSaveBudget = viewModel::saveBudget,
-                    onDeleteBudget = viewModel::deleteBudget,
-                    onBackToHome = { selectedTab = "Home" }
-                )
-            } else if (selectedTab == "Reports") {
-                ReportScreen(
-                    transactions = uiState.transactions,
-                    categories = uiState.expenseCategories,
-                    financialRecords = uiState.financialRecords,
-                    financialEntries = uiState.financialEntries,
-                    recurringTransactions = uiState.recurringTransactions,
-                    accounts = uiState.accounts,
-                    onBackToHome = { selectedTab = "Home" },
-                    onAddRecurringTransaction = viewModel::addRecurringTransaction,
-                    onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
-                    onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction,
-
-                )
+                Column(Modifier.fillMaxSize()) {
+                    SectionSegmentedTabs(
+                        selected = budgetsSection,
+                        options = listOf("Budgets", "Reports"),
+                        onSelected = { budgetsSection = it }
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (budgetsSection == "Budgets") {
+                            BudgetScreen(
+                                monthLabel = monthLabel,
+                                budgets = uiState.budgets,
+                                expenseCategories = uiState.expenseCategories,
+                                monthlyIncome = monthlyIncome,
+                                monthlySavingsActual = monthlySavingsActual,
+                                spendingByCategory = monthTransactions
+                                    .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
+                                    .groupBy { it.category.lowercase(Locale.getDefault()) }
+                                    .mapValues { (_, items) -> items.sumOf { it.amountMinor } },
+                                spendingTodayByCategory = todayTransactions
+                                    .filter { it.allowanceRecordId == null }
+                                    .groupBy { it.category.lowercase(Locale.getDefault()) }
+                                    .mapValues { (_, items) -> items.sumOf { it.amountMinor } },
+                                onSaveBudget = viewModel::saveBudget,
+                                onDeleteBudget = viewModel::deleteBudget,
+                                onBackToHome = { selectedTab = "Home" }
+                            )
+                        } else {
+                            ReportScreen(
+                                transactions = uiState.transactions,
+                                categories = uiState.expenseCategories,
+                                financialRecords = uiState.financialRecords,
+                                financialEntries = uiState.financialEntries,
+                                recurringTransactions = uiState.recurringTransactions,
+                                accounts = uiState.accounts,
+                                onBackToHome = { budgetsSection = "Budgets"; selectedTab = "Home" },
+                                onAddRecurringTransaction = viewModel::addRecurringTransaction,
+                                onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
+                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction
+                            )
+                        }
+                    }
+                }
             } else if (selectedTab == "Profile") {
                 ProfileScreen(
                     selectedMode = themeMode,
@@ -1705,6 +1781,47 @@ private fun QuickAction(
             )
             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+private fun SectionSegmentedTabs(
+    selected: String,
+    options: List<String>,
+    onSelected: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { option ->
+                val active = selected == option
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent
+                        )
+                        .clickable { onSelected(option) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
