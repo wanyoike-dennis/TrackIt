@@ -457,7 +457,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                     categoryRepository.renameCategory(category, trimmed)
                     database.transactionDao().renameCategoryReferences(category.name, trimmed, category.transactionType)
                     recurringTransactionDao.renameCategoryReferences(category.name, trimmed, category.transactionType)
-                    if (category.transactionType == ExpenseCategory.EXPENSE && category.parentCategoryId == null) {
+                    if (category.transactionType == ExpenseCategory.EXPENSE) {
                         budgetRepository.renameCategoryReferences(category.name, trimmed)
                     }
                 }
