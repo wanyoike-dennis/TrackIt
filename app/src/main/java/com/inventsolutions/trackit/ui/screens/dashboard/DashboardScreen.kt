@@ -936,36 +936,19 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         )
                     }
                     item {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            DashboardMetricCard(
-                                title = "TODAY’S SPENDING",
-                                value = formatKes(todaySpent),
-                                detail = if (todayTransactions.isEmpty()) "No spending yet" else "${todayTransactions.size} transaction${if (todayTransactions.size == 1) "" else "s"}",
-                                symbol = "↘",
-                                accent = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.weight(1f)
-                            )
-                            DashboardMetricCard(
-                                title = "TODAY’S INCOME",
-                                value = formatKes(todayIncome),
-                                detail = if (todayIncome == 0L) "Nothing recorded yet" else "Money received",
-                                symbol = "↗",
-                                accent = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                SectionTitle("Cash flow", "Income vs spending · last 7 days")
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Cash flow", style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold)
+                                    Text("Income vs spending · last 7 days",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                     shape = RoundedCornerShape(50)
@@ -975,10 +958,18 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                             }
+                            TodayCashFlowSummary(
+                                spent = todaySpent,
+                                income = todayIncome,
+                                balancesVisible = balancesVisible
+                            )
                             if (weeklyCashFlow.any { it.income > 0L || it.spending > 0L }) {
                                 WeeklyCashFlowCard(weeklyCashFlow)
                             } else {
-                                CompactCashFlowEmptyState()
+                                CompactCashFlowEmptyState(
+                                    onLogEntry = { showLogOptions = true },
+                                    onSyncSms = { showSmsImportIntroduction = true }
+                                )
                             }
                         }
                     }
@@ -1608,10 +1599,47 @@ private fun BalancePrivacyGlyph(visible: Boolean) {
 }
 
 @Composable
-private fun CompactCashFlowEmptyState() {
+private fun TodayCashFlowSummary(
+    spent: Long,
+    income: Long,
+    balancesVisible: Boolean
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("TODAY", style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("SPENT", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (balancesVisible) formatKes(spent) else "••••",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("INCOME", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (balancesVisible) formatKes(income) else "••••",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun CompactCashFlowEmptyState(
+    onLogEntry: () -> Unit,
+    onSyncSms: () -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
@@ -1633,12 +1661,20 @@ private fun CompactCashFlowEmptyState() {
                     size = 21.dp
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Your cash flow starts here", style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold)
-                Text("Log income or spending to see your 7-day activity.",
+                Text("Log your first KSh entry or sync M-Pesa SMS.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = onLogEntry, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        Text("Log entry")
+                    }
+                    TextButton(onClick = onSyncSms, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        Text("Set up M-Pesa")
+                    }
+                }
             }
         }
     }
