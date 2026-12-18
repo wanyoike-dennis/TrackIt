@@ -82,7 +82,12 @@ fun BudgetScreen(
 
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
     val savingsPlan = budgets.firstOrNull { it.budgetType == MonthlyBudget.SAVINGS_ALLOCATION }
-    val expenseBudgets = budgets.filter { it.budgetType != MonthlyBudget.SAVINGS_ALLOCATION }
+    val expenseBudgets = budgets
+        .filter { it.budgetType != MonthlyBudget.SAVINGS_ALLOCATION }
+        .groupBy { it.category.trim().lowercase(Locale.ROOT) }
+        .values
+        .map { matching -> matching.maxBy { it.createdAtEpochMillis } }
+        .sortedBy { it.category.lowercase(Locale.ROOT) }
     val plannedSavings = savingsPlan?.limitMinor ?: 0L
     val plannedAllocations = expenseBudgets.sumOf { it.limitMinor } + plannedSavings
     val totalLimit = expenseBudgets.sumOf { it.limitMinor }
