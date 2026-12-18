@@ -5,6 +5,7 @@ import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +29,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -136,14 +135,23 @@ private fun historyKes(amountMinor: Long, showSign: Boolean = false): String {
 }
 
 
+private data class ActivityFilterOption(
+    val label: String,
+    val value: String,
+    val subtitle: String,
+    val icon: Int
+)
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ActivityFilterDropdown(
     modifier: Modifier = Modifier,
     selectedLabel: String,
-    options: List<Pair<String, String>>,
+    options: List<ActivityFilterOption>,
     onSelected: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+
     Box(modifier = modifier) {
         Surface(
             modifier = Modifier.height(32.dp).clickable { expanded = true },
@@ -161,18 +169,92 @@ private fun ActivityFilterDropdown(
                 Text("▾", style = MaterialTheme.typography.labelSmall)
             }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
+    }
+
+    if (expanded) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.width(40.dp).height(4.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                RoundedCornerShape(50))
+                    )
+                }
+            }
         ) {
-            options.forEach { (label, value) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    onClick = {
-                        expanded = false
-                        onSelected(value)
-                    }
+            Column(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    selectedLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp, top = 2.dp)
                 )
+                options.forEach { option ->
+                    val selected = option.label == selectedLabel
+                    val accent = MaterialTheme.colorScheme.primary
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (selected) accent.copy(alpha = 0.10f)
+                                else androidx.compose.ui.graphics.Color.Transparent
+                            )
+                            .clickable {
+                                expanded = false
+                                onSelected(option.value)
+                            }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(36.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            color = if (selected) accent.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                TrackItIcon(
+                                    iconRes = option.icon,
+                                    contentDescription = null,
+                                    tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    size = 18.dp
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                option.subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (selected) {
+                            Text("✓", color = accent, style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
     }
@@ -325,13 +407,19 @@ fun TransactionHistoryScreen(
                     TransactionTypeFilter.DEBT -> "Debt"
                 },
                 options = listOf(
-                    "All activity" to TransactionTypeFilter.ALL,
-                    "Income" to TransactionTypeFilter.INCOME,
-                    "Expenses" to TransactionTypeFilter.EXPENSE,
-                    "Transfers" to TransactionTypeFilter.TRANSFERS,
-                    "Savings" to TransactionTypeFilter.SAVINGS,
-                    "Debt" to TransactionTypeFilter.DEBT
-                ).map { it.first to it.second.name },
+                    ActivityFilterOption("All activity", TransactionTypeFilter.ALL.name,
+                        "Every transaction and money movement", R.drawable.ic_lucide_list),
+                    ActivityFilterOption("Income", TransactionTypeFilter.INCOME.name,
+                        "Money received · salary, sales & deposits", R.drawable.ic_lucide_trending_up),
+                    ActivityFilterOption("Expenses", TransactionTypeFilter.EXPENSE.name,
+                        "Money spent · M-Pesa sends, fare & cash out", R.drawable.ic_lucide_trending_down),
+                    ActivityFilterOption("Transfers", TransactionTypeFilter.TRANSFERS.name,
+                        "Movement between your accounts", R.drawable.ic_lucide_repeat),
+                    ActivityFilterOption("Savings", TransactionTypeFilter.SAVINGS.name,
+                        "Contributions and withdrawals", R.drawable.ic_lucide_piggy_bank),
+                    ActivityFilterOption("Debt", TransactionTypeFilter.DEBT.name,
+                        "Repayments and collections", R.drawable.ic_lucide_landmark)
+                ),
                 onSelected = { selected -> typeFilter = TransactionTypeFilter.valueOf(selected) }
             )
             ActivityFilterDropdown(
@@ -341,9 +429,12 @@ fun TransactionHistoryScreen(
                     TransactionPeriodFilter.CUSTOM -> "Custom dates"
                 },
                 options = listOf(
-                    "All time" to TransactionPeriodFilter.ALL_TIME.name,
-                    "This month" to TransactionPeriodFilter.THIS_MONTH.name,
-                    "Custom range" to TransactionPeriodFilter.CUSTOM.name
+                    ActivityFilterOption(TransactionPeriodFilter.ALL_TIME.name.let { "All time" }, TransactionPeriodFilter.ALL_TIME.name,
+                        "Show activity from any date", R.drawable.ic_lucide_calendar),
+                    ActivityFilterOption("This month", TransactionPeriodFilter.THIS_MONTH.name,
+                        "Only activity in the current month", R.drawable.ic_lucide_calendar_days),
+                    ActivityFilterOption("Custom dates", TransactionPeriodFilter.CUSTOM.name,
+                        "Choose a start and end date", R.drawable.ic_lucide_calendar_range)
                 ),
                 onSelected = { selected ->
                     when (TransactionPeriodFilter.valueOf(selected)) {
