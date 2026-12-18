@@ -656,6 +656,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     onCreateCategory = viewModel::createManagedCategory,
                     onRenameCategory = viewModel::renameManagedCategory,
                     onDeactivateCategory = viewModel::deactivateManagedCategory,
+                    onRestoreCategory = viewModel::restoreManagedCategory,
                     recurringTransactions = uiState.recurringTransactions,
                     onAddPayday = { title, amountMinor, frequency, firstRun, accountId, paymentMethod ->
                         viewModel.addRecurringTransaction(
