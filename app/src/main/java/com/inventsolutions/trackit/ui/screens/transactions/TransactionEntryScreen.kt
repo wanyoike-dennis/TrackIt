@@ -129,10 +129,7 @@ fun TransactionEntryScreen(
     val selectableCategories = expenseCategories.filter { category ->
         category.transactionType == categoryType && category.isActive
     }
-    val categoryNames = (
-        selectableCategories.map { it.name } +
-            if (isIncome) emptyList() else budgets.map { it.category }
-        )
+    val categoryNames = selectableCategories.map { it.name }
         .distinctBy { it.trim().lowercase(Locale.getDefault()) }
         .sortedBy { it.lowercase(Locale.getDefault()) }
     val selectedDate = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
