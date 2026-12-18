@@ -643,8 +643,8 @@ fun ReportScreen(
                                 periodOffset = 0
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = periods.size),
-                            modifier = Modifier.weight(1f),
                             border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent),
+                            icon = {},
                             label = {
                                 Text(when (period) {
                                     ReportPeriod.TODAY -> "Day"
