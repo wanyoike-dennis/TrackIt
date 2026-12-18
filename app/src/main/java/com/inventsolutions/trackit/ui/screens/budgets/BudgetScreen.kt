@@ -97,7 +97,7 @@ fun BudgetScreen(
         it.name.equals(category, ignoreCase = true)
     }
     val selectedCategoryPath = selectedExpenseCategory?.let { selected ->
-        expenseCategoryById[selected.parentCategoryId]?.name?.let { parent -> "$parent › ${selected.name}" }
+        selected.parentCategoryId?.let(expenseCategoryById::get)?.name?.let { parent -> "$parent › ${selected.name}" }
             ?: selected.name
     } ?: category
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
