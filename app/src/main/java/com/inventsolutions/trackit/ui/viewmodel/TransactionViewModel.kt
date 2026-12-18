@@ -430,9 +430,14 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                 if (parentCategoryId != null) {
                     val parent = categoryRepository.findById(parentCategoryId)
                         ?: error("The selected parent category no longer exists.")
-                    require(parent.transactionType == transactionType && parent.parentCategoryId == null) {
-                        "Choose a main category of the same transaction type."
+                    require(parent.isActive && parent.transactionType == transactionType && parent.parentCategoryId == null) {
+                        "Choose an active main category of the same transaction type."
                     }
+                }
+                val existing = categoryRepository.findByName(trimmed, transactionType)
+                require(existing == null) {
+                    if (existing?.isActive == false) "This category is hidden. Restore it before using it again."
+                    else "A category with this name already exists."
                 }
                 categoryRepository.ensureCategory(trimmed, transactionType, parentCategoryId)
             }.onSuccess {
@@ -467,6 +472,16 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                     it.copy(errorMessage = error.message ?: "Couldn't rename this category.")
                 }
             }
+        }
+    }
+
+    fun restoreManagedCategory(categoryId: Long) {
+        viewModelScope.launch {
+            runCatching { categoryRepository.activateCategory(categoryId) }
+                .onSuccess { _uiState.update { it.copy(errorMessage = null) } }
+                .onFailure {
+                    _uiState.update { state -> state.copy(errorMessage = "Couldn't restore this category.") }
+                }
         }
     }
 
