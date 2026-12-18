@@ -36,11 +36,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -135,6 +137,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     var activitySection by remember { mutableStateOf("Activity") }
     var budgetsSection by remember { mutableStateOf("Budgets") }
     var showLogOptions by remember { mutableStateOf(false) }
+    var openTransferOnAccounts by remember { mutableStateOf(false) }
     var balancesVisible by remember { mutableStateOf(true) }
     val smsImportOnboardingPreferences = remember {
         context.getSharedPreferences("trackit_sms_import_onboarding", android.content.Context.MODE_PRIVATE)
@@ -514,28 +517,48 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     }
 
     if (showLogOptions) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showLogOptions = false },
-            title = { Text("Log a transaction") },
-            text = { Text("Choose what you want to record.") },
-            confirmButton = {
-                TextButton(onClick = {
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Quick log", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold)
+                Text("Choose the type of money movement.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                LogActionRow(R.drawable.ic_lucide_arrow_down_left, "Income",
+                    "Record money received", MaterialTheme.colorScheme.primary) {
                     showLogOptions = false
                     viewModel.clearError()
                     entryType = MoneyTransaction.INCOME
-                }) { Text("Income") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        showLogOptions = false
-                        viewModel.clearError()
-                        entryType = MoneyTransaction.EXPENSE
-                    }) { Text("Expense") }
-                    TextButton(onClick = { showLogOptions = false }) { Text("Cancel") }
                 }
+                LogActionRow(R.drawable.ic_lucide_arrow_up_right, "Expense",
+                    "Record money spent", MaterialTheme.colorScheme.error) {
+                    showLogOptions = false
+                    viewModel.clearError()
+                    entryType = MoneyTransaction.EXPENSE
+                }
+                LogActionRow(
+                    R.drawable.ic_lucide_arrow_left_right,
+                    "Transfer",
+                    if (uiState.accounts.count { !it.archived } >= 2) "Move money between your accounts"
+                    else "Add at least two active accounts to transfer",
+                    MaterialTheme.colorScheme.secondary,
+                    enabled = uiState.accounts.count { !it.archived } >= 2
+                ) {
+                    showLogOptions = false
+                    openTransferOnAccounts = true
+                    selectedTab = "Accounts"
+                }
+                Spacer(Modifier.height(16.dp))
             }
-        )
+        }
     }
 
     Scaffold(
@@ -829,7 +852,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     onReconcile = viewModel::reconcileFinancialAccount,
                     onArchive = viewModel::archiveFinancialAccount,
                     onClearError = viewModel::clearError,
-                    onBack = { selectedTab = "Home"; viewModel.clearError() }
+                    onBack = { selectedTab = "Home"; viewModel.clearError() },
+                    openTransferOnStart = openTransferOnAccounts,
+                    onTransferPromptConsumed = { openTransferOnAccounts = false }
                 )
             } else if (selectedTab == "Money") {
                 FinancialPlansScreen(
@@ -907,33 +932,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             balancesVisible = balancesVisible,
                             onToggleBalances = { balancesVisible = !balancesVisible }
                         )
-                    }
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionTitle("Quick actions", "What would you like to do?")
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                QuickAction("income", "Add income", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary,
-                                    Modifier.weight(1f)) {
-                                    viewModel.clearError()
-                                    entryType = MoneyTransaction.INCOME
-                                }
-                                QuickAction("expense", "Add expense", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error,
-                                    Modifier.weight(1f)) {
-                                    viewModel.clearError()
-                                    entryType = MoneyTransaction.EXPENSE
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                QuickAction("budget", "Budgets", MaterialTheme.colorScheme.secondaryContainer,
-                                    MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f)) {
-                                    selectedTab = "Budgets"
-                                }
-                                QuickAction("savings", "Savings & debts", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary,
-                                    Modifier.weight(1f)) {
-                                    selectedTab = "Money"
-                                }
-                            }
-                        }
                     }
                     item {
                         Row(
@@ -1476,6 +1474,43 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     }
 
 
+}
+
+@Composable
+private fun LogActionRow(
+    icon: Int,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                .background(accent.copy(alpha = if (enabled) 0.13f else 0.06f)),
+            contentAlignment = Alignment.Center
+        ) {
+            TrackItIcon(icon, title,
+                tint = accent.copy(alpha = if (enabled) 1f else 0.4f), size = 23.dp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.55f))
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.4f))
+    }
 }
 
 @Composable
