@@ -437,7 +437,8 @@ fun ReportScreen(
     onBackToHome: () -> Unit,
     onAddRecurringTransaction: (String, String, Long, String, String, String, String, Long, Long?) -> Unit,
     onSetRecurringTransactionActive: (RecurringTransaction, Boolean) -> Unit,
-    onDeleteRecurringTransaction: (Long) -> Unit
+    onDeleteRecurringTransaction: (Long) -> Unit,
+    onOpenSavingsGoals: () -> Unit
 ) {
     var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
     var periodOffset by remember { mutableStateOf(0) }
@@ -850,8 +851,13 @@ fun ReportScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hasSavingsData) {
-                        Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                            if (savingsGoals.isEmpty()) Text("+ Set goal", modifier = Modifier.clickable(onClick = onOpenSavingsGoals).padding(4.dp),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
                         ReportSummaryRow("Total saved", totalSaved)
                         ReportSummaryRow("Savings goal targets", savingsTarget)
                         if (savingsTarget > 0L) {
@@ -874,34 +880,42 @@ fun ReportScreen(
                             }
                             ReportSummaryRow("Remaining for goals", (savingsTarget - goalSavingsTotal).coerceAtLeast(0L))
                         } else {
-                            Text("Create a savings goal to track progress against a target.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("No savings goals yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("+ Set goal", modifier = Modifier.clickable(onClick = onOpenSavingsGoals).padding(4.dp),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    } else if (hasDebtData) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                            Text("+ Set goal", modifier = Modifier.clickable(onClick = onOpenSavingsGoals).padding(4.dp),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (hasDebtData) {
                         if (hasSavingsData) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("DEBT", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                        ReportSummaryRow("Personal debt repaid", personalDebtRepaid)
-                        ReportSummaryRow("Personal debt outstanding", personalDebtOutstanding)
-                        if (personalDebtRepaid + personalDebtOutstanding > 0L) {
-                            ReportStackedDebtBar(
-                                repaid = personalDebtRepaid,
-                                outstanding = personalDebtOutstanding,
-                                modifier = Modifier.fillMaxWidth().height(14.dp)
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        val debtTotal = personalDebtRepaid + personalDebtOutstanding
+                        val repaidPercent = if (debtTotal > 0L) (personalDebtRepaid.toDouble() / debtTotal.toDouble() * 100).toInt() else 0
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ReportDebtKpi("Total debt", totalDebtOutstanding, Modifier.weight(1f))
+                            ReportDebtKpi("Owed to you", totalOwedToMe, Modifier.weight(1f))
+                        }
+                        if (debtTotal > 0L) {
+                            ReportStackedDebtBar(repaid = personalDebtRepaid, outstanding = personalDebtOutstanding,
+                                modifier = Modifier.fillMaxWidth().height(6.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 ReportChartLegend("Repaid", MaterialTheme.colorScheme.primary)
+                                Text("$repaidPercent% repaid", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 ReportChartLegend("Outstanding", MaterialTheme.colorScheme.error)
                             }
                         }
-                        ReportSummaryRow("Fuliza outstanding", fulizaOutstanding)
-                        ReportSummaryRow("Total debt outstanding", totalDebtOutstanding)
-                        if (debtsOwedToMe.isNotEmpty()) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            ReportSummaryRow("Money owed to you", totalOwedToMe)
-                        }
+                        if (fulizaOutstanding > 0L) ReportSummaryRow("Fuliza outstanding", fulizaOutstanding)
                     }
                     }
                 }
@@ -1240,27 +1254,52 @@ private fun AllowanceSummaryRow(label: String, value: Long) {
 @Composable
 private fun ReportComparisonRow(label: String, current: Long, previous: Long) {
     val difference = current - previous
-    val direction = when {
-        difference > 0L -> "↑ " + reportKes(difference)
-        difference < 0L -> "↓ " + reportKes(-difference)
-        else -> "No change"
+    val percentage = when {
+        previous == 0L && current == 0L -> "0%"
+        previous == 0L -> "New"
+        else -> "${(kotlin.math.abs(difference).toDouble() / kotlin.math.abs(previous).toDouble() * 100).toInt()}%"
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text("Previous: " + reportKes(previous), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val favorable = when {
+        difference == 0L -> null
+        label == "Expenses" -> difference < 0L
+        else -> difference > 0L
+    }
+    val deltaColor = when (favorable) {
+        true -> MaterialTheme.colorScheme.primary
+        false -> MaterialTheme.colorScheme.error
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val deltaLabel = when {
+        difference == 0L -> "No change"
+        previous == 0L -> "↑ New · +${reportKes(difference)}"
+        else -> (if (difference > 0L) "↑ " else "↓ ") + reportKes(kotlin.math.abs(difference)) + " · $percentage"
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("CURRENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(reportKes(current), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("PREVIOUS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(reportKes(previous), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Text(direction, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-            color = when {
-                difference == 0L -> MaterialTheme.colorScheme.onSurfaceVariant
-                label == "Expenses" && difference < 0L -> MaterialTheme.colorScheme.primary
-                label == "Expenses" && difference > 0L -> MaterialTheme.colorScheme.error
-                difference > 0L -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.error
-            })
+        Text(deltaLabel, modifier = Modifier.background(deltaColor.copy(alpha = 0.13f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
+            color = deltaColor, fontWeight = FontWeight.SemiBold)
     }
+}
 
+@Composable
+private fun ReportDebtKpi(label: String, amount: Long, modifier: Modifier = Modifier) {
+    Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+        .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(reportKes(amount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
