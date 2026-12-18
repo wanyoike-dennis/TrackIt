@@ -420,6 +420,7 @@ private fun rangeFor(
 @Composable
 fun ReportScreen(
     transactions: List<MoneyTransaction>,
+    categories: List<com.inventsolutions.trackit.data.local.ExpenseCategory>,
     financialRecords: List<FinancialRecord>,
     financialEntries: List<FinancialRecordEntry>,
     recurringTransactions: List<RecurringTransaction>,
@@ -430,6 +431,7 @@ fun ReportScreen(
     onDeleteRecurringTransaction: (Long) -> Unit
 ) {
     var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
+    var categoryBreakdownMode by remember { mutableStateOf("MAIN") }
     val context = LocalContext.current
     val profilePreferences = remember { context.getSharedPreferences("trackit_personal_profile", android.content.Context.MODE_PRIVATE) }
     val profileName = profilePreferences.getString("full_name", "").orEmpty()
@@ -513,8 +515,18 @@ fun ReportScreen(
         )
     }
     val allowanceTitles = financialRecords.filter { it.type == FinancialRecord.ALLOWANCE }.associate { it.id to it.title }
+    val categoryById = categories.associateBy { it.id }
     val regularCategorySpending = current.filter { it.type == MoneyTransaction.EXPENSE }
-        .groupBy { it.category.trim().ifBlank { "Uncategorized" } }
+        .groupBy { transaction ->
+            val category = transaction.categoryId?.let { categoryById[it] }
+            if (categoryBreakdownMode == "MAIN") {
+                category?.parentCategoryId?.let { categoryById[it]?.name }
+                    ?: category?.name
+                    ?: transaction.category.trim().ifBlank { "Uncategorized" }
+            } else {
+                category?.name ?: transaction.category.trim().ifBlank { "Uncategorized" }
+            }
+        }
         .mapValues { (_, items) -> items.sumOf { it.amountMinor } }
     val allowanceCategorySpending = currentEntries.filter { it.entryType == FinancialRecordEntry.SPENDING }
         .groupBy { allowanceTitles[it.financialRecordId] ?: "Allowance spending" }
@@ -632,8 +644,20 @@ fun ReportScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Spending analysis", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = categoryBreakdownMode == "MAIN",
+                            onClick = { categoryBreakdownMode = "MAIN" },
+                            label = { Text("Main categories") }
+                        )
+                        FilterChip(
+                            selected = categoryBreakdownMode == "DETAIL",
+                            onClick = { categoryBreakdownMode = "DETAIL" },
+                            label = { Text("Subcategories") }
+                        )
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Category breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${if (categoryBreakdownMode == "MAIN") "Main category" else "Subcategory"} breakdown · $periodLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
