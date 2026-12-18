@@ -1240,8 +1240,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Text("Create your first budget  →", color = MaterialTheme.colorScheme.primary,
-                                            style = MaterialTheme.typography.labelLarge)
                                     } else {
                                         val budgetLimit = uiState.budgets.sumOf { it.limitMinor }
                                         val budgetSpent = uiState.budgets.sumOf { budget ->
