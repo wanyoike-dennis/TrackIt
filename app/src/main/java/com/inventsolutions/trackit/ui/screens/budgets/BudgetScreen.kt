@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.MonthlyBudget
@@ -465,9 +467,13 @@ fun BudgetScreen(
                         isSavingsForm = section == "Goals"
                         showBudgetForm = true
                     },
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF047857),
+                        contentColor = Color.White
+                    )
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimary)
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp, tint = Color.White)
                     Text(" New")
                 }
             }
@@ -683,10 +689,14 @@ fun BudgetScreen(
                 val dailyLimit = budget.limitMinor / daysInMonth
                 val dailyExceeded = budget.budgetType == MonthlyBudget.RECURRING && todaySpent > dailyLimit
                 val monthlyExceeded = spent > budget.limitMinor
+                val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
                 val statusColor = when {
-                    monthlyExceeded || dailyExceeded || percent > 95 -> Color(0xFFDC5B52)
-                    percent > 75 -> Color(0xFFB7791F)
-                    else -> Color(0xFF16835D)
+                    monthlyExceeded || dailyExceeded || percent > 95 ->
+                        if (isDarkSurface) Color(0xFFFF9B91) else Color(0xFFB42318)
+                    percent > 75 ->
+                        if (isDarkSurface) Color(0xFFFFC857) else Color(0xFF92400E)
+                    else ->
+                        if (isDarkSurface) Color(0xFF34D399) else Color(0xFF047857)
                 }
                 val statusText = when {
                     monthlyExceeded -> "Over limit"
