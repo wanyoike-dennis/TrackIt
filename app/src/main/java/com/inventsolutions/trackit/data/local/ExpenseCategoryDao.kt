@@ -18,6 +18,12 @@ interface ExpenseCategoryDao {
     @Query("SELECT * FROM expense_categories WHERE normalizedName = :normalizedName AND transactionType = :transactionType LIMIT 1")
     suspend fun findByNormalizedName(normalizedName: String, transactionType: String): ExpenseCategory?
 
+    @Query("SELECT * FROM expense_categories WHERE id = :categoryId LIMIT 1")
+    suspend fun findById(categoryId: Long): ExpenseCategory?
+
+    @Query("UPDATE expense_categories SET isActive = 0 WHERE id = :categoryId OR parentCategoryId = :categoryId")
+    suspend fun deactivateWithChildren(categoryId: Long)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(category: ExpenseCategory): Long
 
