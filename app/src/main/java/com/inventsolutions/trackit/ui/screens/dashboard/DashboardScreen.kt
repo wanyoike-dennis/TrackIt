@@ -135,6 +135,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     var activitySection by remember { mutableStateOf("Activity") }
     var budgetsSection by remember { mutableStateOf("Budgets") }
     var showLogOptions by remember { mutableStateOf(false) }
+    var balancesVisible by remember { mutableStateOf(true) }
     val smsImportOnboardingPreferences = remember {
         context.getSharedPreferences("trackit_sms_import_onboarding", android.content.Context.MODE_PRIVATE)
     }
@@ -902,7 +903,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             income = monthlyIncome,
                             spent = monthlySpent,
                             available = availableBalance,
-                            monthlyNet = monthlyRemaining
+                            monthlyNet = monthlyRemaining,
+                            balancesVisible = balancesVisible,
+                            onToggleBalances = { balancesVisible = !balancesVisible }
                         )
                     }
                     item {
@@ -972,7 +975,11 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                             }
-                            WeeklyCashFlowCard(weeklyCashFlow)
+                            if (weeklyCashFlow.any { it.income > 0L || it.spending > 0L }) {
+                                WeeklyCashFlowCard(weeklyCashFlow)
+                            } else {
+                                CompactCashFlowEmptyState()
+                            }
                         }
                     }
                     item {
@@ -1477,62 +1484,120 @@ private fun OverviewCard(
     income: Long,
     spent: Long,
     available: Long,
-    monthlyNet: Long
+    monthlyNet: Long,
+    balancesVisible: Boolean,
+    onToggleBalances: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background == TrackItBackgroundDark
-    val cardShape = RoundedCornerShape(28.dp)
+    val cardShape = RoundedCornerShape(26.dp)
     val cardBackground = if (isDark) TrackItNavyElevated else TrackItNavy
-    val monthPillBackground = if (isDark) TrackItNavySurface else TrackItNavyElevated
     val mutedText = Color(0xFFD0D7E2)
+    val amountText = if (balancesVisible) formatKes(available) else "KSh ••••••"
 
     Column(
         Modifier.fillMaxWidth().clip(cardShape).background(cardBackground)
             .then(if (isDark) Modifier.border(1.dp, TrackItNavySurface, cardShape) else Modifier)
-            .padding(22.dp)
+            .padding(horizontal = 20.dp, vertical = 19.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                    DashboardGlyph("savings", Color(0xFF6EE7B7), Modifier.size(27.dp))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("MY MONEY", color = Color(0xFFB8C2D1),
-                        style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
-                    Text("Monthly overview", color = mutedText, style = MaterialTheme.typography.labelSmall)
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("MY MONEY", color = Color(0xFFB8C2D1),
+                    style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
+                Text("Available balance", color = mutedText, style = MaterialTheme.typography.bodySmall)
             }
-            Surface(color = monthPillBackground, shape = RoundedCornerShape(50)) {
-                Text(monthLabel, Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    color = Color(0xFFE5EAF1), style = MaterialTheme.typography.labelSmall)
-            }
+            Text(monthLabel, color = Color(0xFFE5EAF1),
+                style = MaterialTheme.typography.labelSmall)
         }
-        Spacer(Modifier.height(22.dp))
-        Text("AVAILABLE MONEY", color = Color(0xFFB8C2D1),
-            style = MaterialTheme.typography.labelMedium, letterSpacing = 0.8.sp)
-        Spacer(Modifier.height(5.dp))
-        Text(formatKes(available), color = Color.White,
-            style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
-        Surface(color = Color.White.copy(alpha = 0.09f), shape = RoundedCornerShape(12.dp)) {
-            Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(7.dp).clip(CircleShape)
-                    .background(if (monthlyNet >= 0L) Color(0xFF6EE7B7) else Color(0xFFFFA3A3)))
-                Text(
-                    "This month  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(kotlin.math.abs(monthlyNet)).removePrefix("KSh ")} net",
-                    color = mutedText, style = MaterialTheme.typography.labelMedium
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(amountText, Modifier.weight(1f), color = Color.White,
+                style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape)
+                    .clickable(onClick = onToggleBalances),
+                contentAlignment = Alignment.Center
+            ) {
+                BalancePrivacyGlyph(visible = balancesVisible)
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(8.dp))
+        Surface(color = Color.White.copy(alpha = 0.09f), shape = RoundedCornerShape(10.dp)) {
+            Text(
+                "This month  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(abs(monthlyNet)).removePrefix("KSh ")} net",
+                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                color = mutedText, style = MaterialTheme.typography.labelMedium
+            )
+        }
+        Spacer(Modifier.height(17.dp))
         HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OverviewStat("MONTHLY INCOME", income, "income", Color(0xFF6EE7B7), Modifier.weight(1f))
-            OverviewStat("MONTHLY SPENDING", spent, "expense", Color(0xFFFFB86B), Modifier.weight(1f))
+        Spacer(Modifier.height(13.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("INCOME", color = Color(0xFFB8C2D1),
+                    style = MaterialTheme.typography.labelSmall, letterSpacing = 0.7.sp)
+                Text(if (balancesVisible) formatKes(income) else "KSh ••••••",
+                    color = Color(0xFF6EE7B7), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.16f)))
+            Column(Modifier.weight(1f).padding(start = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SPENDING", color = Color(0xFFB8C2D1),
+                    style = MaterialTheme.typography.labelSmall, letterSpacing = 0.7.sp)
+                Text(if (balancesVisible) formatKes(spent) else "KSh ••••••",
+                    color = Color(0xFFFFB86B), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BalancePrivacyGlyph(visible: Boolean) {
+    Canvas(Modifier.size(23.dp)) {
+        val eye = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.08f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.02f, size.width * 0.92f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.98f, size.width * 0.08f, size.height * 0.5f)
+        }
+        drawPath(eye, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx()))
+        drawCircle(Color.White, radius = size.minDimension * 0.12f, center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.5f))
+        if (!visible) {
+            drawLine(Color.White, androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.88f),
+                androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.12f), strokeWidth = 2.dp.toPx())
+        }
+    }
+}
+
+@Composable
+private fun CompactCashFlowEmptyState() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                TrackItIcon(R.drawable.ic_lucide_chart, null,
+                    MaterialTheme.colorScheme.primary, Modifier.size(21.dp), 21.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Your cash flow starts here", style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold)
+                Text("Log income or spending to see your 7-day activity.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
