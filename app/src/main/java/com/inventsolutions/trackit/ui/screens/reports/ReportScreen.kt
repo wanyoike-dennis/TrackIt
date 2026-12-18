@@ -644,6 +644,14 @@ fun ReportScreen(
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = periods.size),
                             border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = androidx.compose.ui.graphics.Color(0xFF123C35),
+                                activeContentColor = androidx.compose.ui.graphics.Color(0xFF6EE7B7),
+                                activeBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                inactiveContainerColor = androidx.compose.ui.graphics.Color(0xFF172438),
+                                inactiveContentColor = androidx.compose.ui.graphics.Color(0xFFCBD5E1),
+                                inactiveBorderColor = androidx.compose.ui.graphics.Color.Transparent
+                            ),
                             icon = {},
                             label = {
                                 Text(when (period) {
@@ -796,19 +804,19 @@ fun ReportScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Income & expense trends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF172438)),
+                    border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF33445D))) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Monthly activity over the last six months.", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = androidx.compose.ui.graphics.Color(0xFFB8C7D9))
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ReportChartLegend("Income", MaterialTheme.colorScheme.primary)
-                            ReportChartLegend("Expenses", MaterialTheme.colorScheme.tertiary)
+                            ReportChartLegend("Income", androidx.compose.ui.graphics.Color(0xFF34D399))
+                            ReportChartLegend("Expenses", androidx.compose.ui.graphics.Color(0xFFFB7185))
                         }
                         ReportMonthlyBarChart(
                             months = monthTrends,
-                            incomeColor = MaterialTheme.colorScheme.primary,
-                            expenseColor = MaterialTheme.colorScheme.tertiary,
+                            incomeColor = androidx.compose.ui.graphics.Color(0xFF34D399),
+                            expenseColor = androidx.compose.ui.graphics.Color(0xFFFB7185),
                             modifier = Modifier.fillMaxWidth().height(230.dp)
                         )
                     }
@@ -1033,10 +1041,10 @@ private fun ReportMonthlyBarChart(
     val largestValue = months.maxOfOrNull { maxOf(it.second, it.third) } ?: 0L
     val axisMaximum = maxOf(axisStep * 2L, ((largestValue + axisStep - 1L) / axisStep) * axisStep)
     val tickCount = (axisMaximum / axisStep).toInt()
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val inspectedLineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    val tooltipBackground = MaterialTheme.colorScheme.surfaceVariant
+    val gridColor = androidx.compose.ui.graphics.Color(0xFF50627A)
+    val labelColor = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
+    val inspectedLineColor = androidx.compose.ui.graphics.Color(0xFF6EE7B7).copy(alpha = 0.7f)
+    val tooltipBackground = androidx.compose.ui.graphics.Color(0xFF26364D)
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -1067,6 +1075,12 @@ private fun ReportMonthlyBarChart(
                     }
                 }
             ) {
+                drawRoundRect(
+                    color = androidx.compose.ui.graphics.Color(0xFF101B2C),
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                )
                 val bottom = size.height - 2.dp.toPx()
                 val top = 2.dp.toPx()
                 val plotHeight = bottom - top
