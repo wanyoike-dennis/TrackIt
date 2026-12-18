@@ -899,7 +899,7 @@ fun ReportScreen(
                             "Money owed to you" to reportKes(totalOwedToMe)
                         )
                         pendingPdf = createReportPdf(profileName, profileEmail, profilePhone, periodLabel, dateLabel, summaryRows, listOf(
-                            "Spending breakdown" to categoryRows,
+                            "${if (categoryBreakdownMode == "MAIN") "Spending breakdown · Main categories" else "Spending breakdown · Subcategories"}" to categoryRows,
                             "Allowance overview" to allowanceRows,
                             "Savings" to savingsRows,
                             "Debt & money owed" to debtRows,
