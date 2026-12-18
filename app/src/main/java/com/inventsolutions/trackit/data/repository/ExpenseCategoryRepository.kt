@@ -30,7 +30,17 @@ class ExpenseCategoryRepository(private val dao: ExpenseCategoryDao) {
         return if (id > 0L) id else dao.findByNormalizedName(normalized, transactionType)?.id
     }
 
+    suspend fun findById(categoryId: Long): ExpenseCategory? = dao.findById(categoryId)
+
+    suspend fun renameCategory(category: ExpenseCategory, newName: String) {
+        val trimmed = newName.trim()
+        require(trimmed.isNotBlank()) { "Enter a category name." }
+        val duplicate = dao.findByNormalizedName(trimmed.lowercase(), category.transactionType)
+        require(duplicate == null || duplicate.id == category.id) { "A category with this name already exists." }
+        dao.update(category.copy(name = trimmed, normalizedName = trimmed.lowercase()))
+    }
+
     suspend fun deactivateCategory(categoryId: Long) {
-        dao.deactivate(categoryId)
+        dao.deactivateWithChildren(categoryId)
     }
 }
