@@ -209,17 +209,17 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         val normalizedWeights = if (weights.size == headers.size) weights else List(headers.size) { 1f }
         val totalWeight = normalizedWeights.sum().coerceAtLeast(1f)
         val widths = normalizedWeights.map { contentWidth * it / totalWeight }
-        val headerHeight = 25f
+        val headerHeight = 30f
 
         fun drawHeader() {
             ensureSpace(headerHeight + 12f)
             var x = margin
-            canvas!!.drawRoundRect(margin, y - 16f, pageWidth - margin, y + 9f, 4f, 4f, headerFill)
+            canvas!!.drawRoundRect(margin, y - 19f, pageWidth - margin, y + 11f, 4f, 4f, headerFill)
             headers.forEachIndexed { index, label ->
-                canvas!!.drawText(label, x + 7f, y, headerPaint)
+                canvas!!.drawText(label, x + 9f, y, headerPaint)
                 x += widths[index]
             }
-            y += headerHeight
+            y += headerHeight + 3f
         }
 
         drawHeader()
@@ -229,7 +229,7 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
                 wrapCell(value, bodyPaint, (widths[index] - 14f).coerceAtLeast(28f))
             }
             val lineCount = wrapped.maxOfOrNull { it.size } ?: 1
-            val rowHeight = (lineCount * 11f + 10f).coerceAtLeast(22f)
+            val rowHeight = (lineCount * 13f + 18f).coerceAtLeast(30f)
             if (y + rowHeight > bottom) {
                 startPage()
                 drawHeader()
@@ -243,22 +243,23 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
                 wrapped[index].forEachIndexed { lineIndex, line ->
                     val cellWidth = widths[index]
                     val textX = if (rightAlignLast && index == cells.lastIndex) {
-                        x + cellWidth - 7f - paint.measureText(line)
+                        x + cellWidth - 9f - paint.measureText(line)
                     } else x + 7f
-                    canvas!!.drawText(line, textX, y + lineIndex * 11f, paint)
+                    canvas!!.drawText(line, textX, y + 5f + lineIndex * 13f, paint)
                 }
                 x += widths[index]
             }
             y += rowHeight
             canvas!!.drawLine(margin, y - 7f, pageWidth - margin, y - 7f, linePaint)
         }
-        y += 14f
+        y += 22f
     }
 
     fun sectionTable(heading: String, rows: List<String>) {
-        ensureSpace(35f)
+        ensureSpace(42f)
+        y += 5f
         canvas!!.drawText(heading.uppercase(Locale.getDefault()), margin, y, brandPaint)
-        y += 12f
+        y += 17f
         when (heading) {
             "Spending breakdown" -> drawTable(
                 listOf("Category", "Amount (KES)", "Share"),
