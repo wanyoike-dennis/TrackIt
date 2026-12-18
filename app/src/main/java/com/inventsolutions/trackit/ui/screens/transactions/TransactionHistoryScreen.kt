@@ -408,7 +408,7 @@ fun TransactionHistoryScreen(
                 },
                 options = listOf(
                     ActivityFilterOption("All activity", TransactionTypeFilter.ALL.name,
-                        "Every transaction and money movement", R.drawable.ic_lucide_list),
+                        "Every transaction and money movement", R.drawable.ic_lucide_receipt),
                     ActivityFilterOption("Income", TransactionTypeFilter.INCOME.name,
                         "Money received · salary, sales & deposits", R.drawable.ic_lucide_trending_up),
                     ActivityFilterOption("Expenses", TransactionTypeFilter.EXPENSE.name,
@@ -429,12 +429,12 @@ fun TransactionHistoryScreen(
                     TransactionPeriodFilter.CUSTOM -> "Custom dates"
                 },
                 options = listOf(
-                    ActivityFilterOption(TransactionPeriodFilter.ALL_TIME.name.let { "All time" }, TransactionPeriodFilter.ALL_TIME.name,
+                    ActivityFilterOption("All time", TransactionPeriodFilter.ALL_TIME.name,
                         "Show activity from any date", R.drawable.ic_lucide_calendar),
                     ActivityFilterOption("This month", TransactionPeriodFilter.THIS_MONTH.name,
-                        "Only activity in the current month", R.drawable.ic_lucide_calendar_days),
+                        "Only activity in the current month", R.drawable.ic_lucide_calendar),
                     ActivityFilterOption("Custom dates", TransactionPeriodFilter.CUSTOM.name,
-                        "Choose a start and end date", R.drawable.ic_lucide_calendar_range)
+                        "Choose a start and end date", R.drawable.ic_lucide_calendar)
                 ),
                 onSelected = { selected ->
                     when (TransactionPeriodFilter.valueOf(selected)) {
