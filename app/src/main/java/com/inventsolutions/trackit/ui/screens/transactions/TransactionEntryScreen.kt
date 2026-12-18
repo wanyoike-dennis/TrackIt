@@ -124,7 +124,16 @@ fun TransactionEntryScreen(
 
     val isIncome = type == MoneyTransaction.INCOME
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
-    val categoryNames = (expenseCategories.map { it.name } + budgets.map { it.category })
+    val categoryType = if (isIncome) ExpenseCategory.INCOME else ExpenseCategory.EXPENSE
+    val selectableCategories = expenseCategories.filter { category ->
+        category.transactionType == categoryType &&
+            category.isActive &&
+            expenseCategories.none { it.parentCategoryId == category.id }
+    }
+    val categoryNames = (
+        selectableCategories.map { it.name } +
+            if (isIncome) emptyList() else budgets.map { it.category }
+        )
         .distinctBy { it.trim().lowercase(Locale.getDefault()) }
         .sortedBy { it.lowercase(Locale.getDefault()) }
     val selectedDate = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
