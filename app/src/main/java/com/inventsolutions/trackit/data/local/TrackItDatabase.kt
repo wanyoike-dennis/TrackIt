@@ -207,7 +207,21 @@ abstract class TrackItDatabase : RoomDatabase() {
                 )
                 expenseGroups.forEach { (parent, children) ->
                     insertCategory(parent, "EXPENSE", icon = parent.lowercase().replace(" & ", "-").replace(" ", "-"))
-                    children.forEach { child -> insertCategory(child, "EXPENSE", parent, "subcategory") }
+                    children.forEach { child ->
+                        insertCategory(child, "EXPENSE", parent, "subcategory")
+                        // Existing category rows are retained, then attached to their new
+                        // parent so historical transactions gain the correct hierarchy.
+                        database.execSQL(
+                            """UPDATE expense_categories
+                               SET parentCategoryId = (
+                                   SELECT id FROM expense_categories
+                                   WHERE transactionType = 'EXPENSE' AND normalizedName = ?
+                                   LIMIT 1
+                               )
+                               WHERE transactionType = 'EXPENSE' AND normalizedName = ?""".trimIndent(),
+                            arrayOf(parent.trim().lowercase(), child.trim().lowercase())
+                        )
+                    }
                 }
 
                 listOf(
