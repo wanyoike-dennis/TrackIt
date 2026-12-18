@@ -273,7 +273,11 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             runCatching {
-                recurringTransactionDao.update(item.copy(title = title))
+                val normalizedCategory = item.category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, item.type)
+                recurringTransactionDao.update(
+                    item.copy(title = title, category = normalizedCategory, categoryId = categoryId)
+                )
                 processDueRecurringTransactions()
                 PaydayAutomation.scheduleNext(app)
             }.onSuccess {
@@ -584,14 +588,14 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             try {
+                val normalizedCategory = transaction.category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, transaction.type)
                 val normalized = transaction.copy(
-                    category = transaction.category.trim(),
+                    category = normalizedCategory,
+                    categoryId = categoryId,
                     description = transaction.description.trim(),
                     paymentMethod = transaction.paymentMethod.trim()
                 )
-                if (normalized.type == MoneyTransaction.EXPENSE) {
-                    categoryRepository.ensureCategory(normalized.category)
-                }
                 val original = _uiState.value.transactions.firstOrNull { it.id == normalized.id }
                 database.withTransaction {
                     applyAllowanceChange(original, normalized)
