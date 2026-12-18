@@ -532,7 +532,11 @@ fun BudgetScreen(
             val savingsProgress = if (plannedSavings > 0L) (monthlySavingsActual.coerceAtLeast(0L).toDouble() / plannedSavings).coerceIn(0.0, 1.0).toFloat() else 0f
             val savingsRemaining = plannedSavings - monthlySavingsActual
             var savingsOptionsExpanded by remember(savingsPlan?.id) { mutableStateOf(false) }
-            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -552,36 +556,23 @@ fun BudgetScreen(
                         } else {
                             Box {
                                 IconButton(onClick = { savingsOptionsExpanded = true }) {
-                                    Text(
-                                        "⋮",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
+                                    Text("⋮", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
-                                DropdownMenu(
-                                    expanded = savingsOptionsExpanded,
-                                    onDismissRequest = { savingsOptionsExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Edit savings goal") },
-                                        onClick = {
-                                            savingsOptionsExpanded = false
-                                            isSavingsForm = true
-                                            editingBudgetId = savingsPlan.id
-                                            category = MonthlyBudget.SAVINGS_CATEGORY
-                                            amount = (savingsPlan.limitMinor / 100.0).toString()
-                                            budgetType = MonthlyBudget.ONE_TIME
-                                            validation = null
-                                            showBudgetForm = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Remove savings goal", color = MaterialTheme.colorScheme.error) },
-                                        onClick = {
-                                            savingsOptionsExpanded = false
-                                            onDeleteBudget(savingsPlan.id)
-                                        }
-                                    )
+                                DropdownMenu(expanded = savingsOptionsExpanded, onDismissRequest = { savingsOptionsExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("Edit savings goal") }, onClick = {
+                                        savingsOptionsExpanded = false
+                                        isSavingsForm = true
+                                        editingBudgetId = savingsPlan.id
+                                        category = MonthlyBudget.SAVINGS_CATEGORY
+                                        amount = (savingsPlan.limitMinor / 100.0).toString()
+                                        budgetType = MonthlyBudget.ONE_TIME
+                                        validation = null
+                                        showBudgetForm = true
+                                    })
+                                    DropdownMenuItem(text = { Text("Remove savings goal", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                        savingsOptionsExpanded = false
+                                        onDeleteBudget(savingsPlan.id)
+                                    })
                                 }
                             }
                         }
@@ -596,31 +587,14 @@ fun BudgetScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
                         )
-                        LinearProgressIndicator(progress = { savingsProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f))
+                        LinearProgressIndicator(
+                            progress = { savingsProgress },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                        )
                         Text(if (savingsPlan == null) "No target set" else "Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
                     }
-                        val savingsRingColor = MaterialTheme.colorScheme.primary
-                        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val ring = size.minDimension * 0.12f
-                                drawArc(savingsRingTrack, -90f, 360f, false, style = Stroke(ring, cap = StrokeCap.Round))
-                                if (savingsPlan != null) drawArc(savingsRingColor, -90f, 360f * savingsProgress, false, style = Stroke(ring, cap = StrokeCap.Round))
-                            }
-                            Text((savingsProgress * 100).roundToInt().toString() + "%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Net saved this month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f))
-                            Text(formatKes(monthlySavingsActual), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text(
-                                if (savingsPlan == null) "Set a target to track your progress"
-                                else if (savingsRemaining >= 0L) formatKes(savingsRemaining) + " left to reach " + formatKes(plannedSavings)
-                                else formatKes(-savingsRemaining) + " above your target",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
-                            )
-                        }
-                    }
-
                 }
             }
         }
