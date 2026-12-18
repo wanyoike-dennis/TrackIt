@@ -26,6 +26,9 @@ interface RecurringTransactionDao {
     @Update
     suspend fun update(item: RecurringTransaction)
 
+    @Query("UPDATE recurring_transactions SET category = :newName WHERE category = :oldName AND type = :type")
+    suspend fun renameCategoryReferences(oldName: String, newName: String, type: String)
+
     @Query("DELETE FROM recurring_transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
