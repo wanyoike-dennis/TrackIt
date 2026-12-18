@@ -1035,6 +1035,8 @@ private fun ReportMonthlyBarChart(
     val tickCount = (axisMaximum / axisStep).toInt()
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val inspectedLineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    val tooltipBackground = MaterialTheme.colorScheme.surfaceVariant
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -1109,7 +1111,7 @@ private fun ReportMonthlyBarChart(
                     }
                     if (inspectedMonth == index) {
                         drawLine(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            inspectedLineColor,
                             Offset(center, top),
                             Offset(center, bottom),
                             strokeWidth = 1.dp.toPx()
@@ -1135,7 +1137,7 @@ private fun ReportMonthlyBarChart(
                 Modifier.fillMaxWidth()
                     .padding(top = 2.dp)
                     .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
+                        tooltipBackground,
                         RoundedCornerShape(10.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
