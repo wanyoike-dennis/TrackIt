@@ -415,6 +415,67 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun createManagedCategory(name: String, transactionType: String, parentCategoryId: Long?) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || transactionType !in setOf(ExpenseCategory.EXPENSE, ExpenseCategory.INCOME)) {
+            _uiState.update { it.copy(errorMessage = "Enter a valid category name.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                if (parentCategoryId != null) {
+                    val parent = categoryRepository.findById(parentCategoryId)
+                        ?: error("The selected parent category no longer exists.")
+                    require(parent.transactionType == transactionType && parent.parentCategoryId == null) {
+                        "Choose a main category of the same transaction type."
+                    }
+                }
+                categoryRepository.ensureCategory(trimmed, transactionType, parentCategoryId)
+            }.onSuccess {
+                _uiState.update { it.copy(errorMessage = null) }
+            }.onFailure { error ->
+                _uiState.update { it.copy(errorMessage = error.message ?: "Couldn't create this category.") }
+            }
+        }
+    }
+
+    fun renameManagedCategory(categoryId: Long, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Enter a category name.") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                database.withTransaction {
+                    val category = categoryRepository.findById(categoryId)
+                        ?: error("This category could not be found.")
+                    categoryRepository.renameCategory(category, trimmed)
+                    database.transactionDao().renameCategoryReferences(category.name, trimmed, category.transactionType)
+                    recurringTransactionDao.renameCategoryReferences(category.name, trimmed, category.transactionType)
+                    if (category.transactionType == ExpenseCategory.EXPENSE && category.parentCategoryId == null) {
+                        budgetRepository.renameCategoryReferences(category.name, trimmed)
+                    }
+                }
+                _uiState.update { it.copy(errorMessage = null) }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "Couldn't rename this category.")
+                }
+            }
+        }
+    }
+
+    fun deactivateManagedCategory(categoryId: Long) {
+        viewModelScope.launch {
+            runCatching { categoryRepository.deactivateCategory(categoryId) }
+                .onSuccess { _uiState.update { it.copy(errorMessage = null) } }
+                .onFailure {
+                    _uiState.update { state -> state.copy(errorMessage = "Couldn't deactivate this category.") }
+                }
+        }
+    }
+
     fun createExpenseCategory(name: String, budgetLimitMinor: Long?, budgetType: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
