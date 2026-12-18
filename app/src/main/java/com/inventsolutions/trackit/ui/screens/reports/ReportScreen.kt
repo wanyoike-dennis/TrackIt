@@ -235,8 +235,8 @@ fun ReportScreen(
         .sortedByDescending { it.amount }
     val totalCategorySpend = categorySpending.sumOf { it.amount }
     // Keep the chart and legend readable when a period contains many spending categories.
-    // The five largest categories remain visible; all remaining categories are combined as Other.
-    val chartCategorySpending = if (categorySpending.size > 5) {
+    // The four largest categories remain visible; every remaining category is combined as Other.
+    val chartCategorySpending = if (categorySpending.size > 4) {
         categorySpending.take(4) + CategorySpend("Other", categorySpending.drop(4).sumOf { it.amount })
     } else {
         categorySpending
@@ -350,7 +350,7 @@ fun ReportScreen(
                             Text(reportKes(totalCategorySpend), style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold)
                         }
-                        if (categorySpending.size > 6) {
+                        if (categorySpending.size > 4) {
                             Text(
                                 "Showing the top 4 categories; remaining spending is grouped under Other.",
                                 style = MaterialTheme.typography.labelSmall,
