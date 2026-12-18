@@ -843,7 +843,7 @@ fun ReportScreen(
             }
         }
 
-        if (hasSavingsData || hasDebtData) item {
+        if (hasSavingsData || hasDebtData || hasAnyReportData) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Savings & debt progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
@@ -887,7 +887,7 @@ fun ReportScreen(
                                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                    } else if (hasDebtData) {
+                    } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("SAVINGS", style = MaterialTheme.typography.labelMedium,
