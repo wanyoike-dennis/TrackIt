@@ -66,6 +66,7 @@ private fun formatKes(minor: Long): String {
 @Composable
 fun BudgetScreen(
     monthLabel: String,
+    section: String = "Envelopes",
     budgets: List<MonthlyBudget>,
     expenseCategories: List<ExpenseCategory>,
     monthlyIncome: Long,
@@ -434,28 +435,28 @@ fun BudgetScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("YOUR FINANCES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("Budget planner", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                    Text(if (section == "Goals") "Savings goals" else "Envelopes", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                     Text(monthLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(
                     onClick = {
                         editingBudgetId = null
-                        category = ""
+                        category = if (section == "Goals") MonthlyBudget.SAVINGS_CATEGORY else ""
                         amount = ""
                         validation = null
                         budgetType = MonthlyBudget.ONE_TIME
-                        isSavingsForm = false
+                        isSavingsForm = section == "Goals"
                         showBudgetForm = true
                     },
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     TrackItIcon(R.drawable.ic_lucide_chart_pie, null, size = 22.dp)
-                    Text(" Add")
+                    Text(if (section == "Goals") " Set goal" else " Add budget")
                 }
             }
         }
 
-        item {
+        if (section == "Envelopes") item {
             Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -505,7 +506,7 @@ fun BudgetScreen(
             }
         }
 
-        if (plannedAllocations > monthlyIncome) {
+        if (section == "Envelopes" && plannedAllocations > monthlyIncome) {
             item {
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.2f))) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -527,17 +528,14 @@ fun BudgetScreen(
             }
         }
 
-        item {
+        if (section == "Goals") item {
             val savingsProgress = if (plannedSavings > 0L) (monthlySavingsActual.coerceAtLeast(0L).toDouble() / plannedSavings).coerceIn(0.0, 1.0).toFloat() else 0f
             val savingsRemaining = plannedSavings - monthlySavingsActual
             var savingsOptionsExpanded by remember(savingsPlan?.id) { mutableStateOf(false) }
             Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                            TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.primary, size = 25.dp)
-                        }
-                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Savings goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text("Build your future fund", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
                         }
@@ -588,8 +586,19 @@ fun BudgetScreen(
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val savingsRingTrack = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Net saved this month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f))
+                        Text(formatKes(monthlySavingsActual), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(
+                            if (savingsPlan == null) "Set a target to track your progress"
+                            else if (savingsRemaining >= 0L) formatKes(savingsRemaining) + " left to reach " + formatKes(plannedSavings)
+                            else formatKes(-savingsRemaining) + " above your target",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
+                        )
+                        LinearProgressIndicator(progress = { savingsProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f))
+                        Text(if (savingsPlan == null) "No target set" else "Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
+                    }
                         val savingsRingColor = MaterialTheme.colorScheme.primary
                         Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
@@ -611,16 +620,12 @@ fun BudgetScreen(
                             )
                         }
                     }
-                    if (savingsPlan != null) {
-                        LinearProgressIndicator(progress = { savingsProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
-                        }
-                    }
+
                 }
             }
         }
 
+        if (section == "Envelopes") {
         val budgetAlerts = expenseBudgets.flatMap { budget ->
             val categoryKey = budget.category.lowercase(Locale.getDefault())
             val monthlySpent = spendingByCategory[categoryKey] ?: 0L
@@ -657,12 +662,32 @@ fun BudgetScreen(
 
         if (expenseBudgets.isEmpty()) {
             item {
-                Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TrackItIcon(R.drawable.ic_lucide_wallet, null, tint = MaterialTheme.colorScheme.primary, size = 42.dp)
-                        Text("Start with your first budget", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Give your money a plan by setting limits for the categories you spend on.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(onClick = { isSavingsForm = false; showBudgetForm = true }) { Text("Create a budget") }
+                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Start with a simple envelope", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Choose a category to prepare your first monthly limit. You can enter the amount next.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        listOf("Transport", "Groceries", "Data & Airtime").forEach { template ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable {
+                                    val match = availableExpenseCategories.firstOrNull { it.name.equals(template, true) }
+                                        ?: availableExpenseCategories.firstOrNull { it.name.contains(template, true) }
+                                    category = match?.name ?: template
+                                    amount = "0"
+                                    editingBudgetId = null
+                                    budgetType = MonthlyBudget.ONE_TIME
+                                    isSavingsForm = false
+                                    validation = null
+                                    showBudgetForm = true
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(template, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("Set up  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -810,6 +835,8 @@ fun BudgetScreen(
                     }
                 }
             }
+        }
+        }
         }
     }
 }
