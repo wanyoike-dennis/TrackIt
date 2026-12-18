@@ -107,7 +107,7 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 38f
+    val margin = 42f
     val contentWidth = pageWidth - margin * 2
     val bottom = pageHeight - 62f
     val brand = android.graphics.Color.rgb(18, 75, 68)
@@ -255,6 +255,41 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         y += 22f
     }
 
+    fun drawSummaryBlocks(items: List<Pair<String, String>>) {
+        val columns = 2
+        val gapX = 12f
+        val gapY = 10f
+        val blockWidth = (contentWidth - gapX) / columns
+        val blockHeight = 48f
+        val horizontalInset = 10f
+
+        items.chunked(columns).forEach { rowItems ->
+            ensureSpace(blockHeight + gapY + 8f)
+            rowItems.forEachIndexed { column, item ->
+                val left = margin + column * (blockWidth + gapX)
+                val top = y - 14f
+                val right = left + blockWidth
+                val bottomEdge = top + blockHeight
+                canvas!!.drawRoundRect(left, top, right, bottomEdge, 6f, 6f, alternateFill)
+                canvas!!.drawRoundRect(left, top, right, bottomEdge, 6f, 6f, linePaint)
+                canvas!!.drawText(item.first, left + horizontalInset, top + 17f, mutedPaint)
+                val amountPaint = Paint(boldPaint).apply { textSize = 10f }
+                val amount = item.second.removePrefix("KSh ")
+                val maxWidth = blockWidth - horizontalInset * 2
+                val displayAmount = if (amountPaint.measureText(amount) > maxWidth) {
+                    var shortened = amount
+                    while (shortened.length > 3 && amountPaint.measureText(shortened) > maxWidth) {
+                        shortened = shortened.dropLast(1)
+                    }
+                    shortened
+                } else amount
+                canvas!!.drawText(displayAmount, left + horizontalInset, top + 36f, amountPaint)
+            }
+            y += blockHeight + gapY
+        }
+        y += 12f
+    }
+
     fun sectionTable(heading: String, rows: List<String>) {
         ensureSpace(42f)
         y += 5f
@@ -312,12 +347,7 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         startPage()
         canvas!!.drawText("FINANCIAL OVERVIEW", margin, y, brandPaint)
         y += 12f
-        drawTable(
-            listOf("Metric", "Amount (KES)"),
-            summary.map { listOf(it.first, it.second.removePrefix("KSh ")) },
-            listOf(2f, 1f),
-            rightAlignLast = true
-        )
+        drawSummaryBlocks(summary)
         sections.forEach { (heading, rows) ->
             if (rows.isEmpty()) {
                 ensureSpace(32f)
