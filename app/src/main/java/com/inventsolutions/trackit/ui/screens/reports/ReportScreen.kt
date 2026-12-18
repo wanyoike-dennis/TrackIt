@@ -103,7 +103,7 @@ private fun reportKes(minor: Long): String {
 
 
 
-private fun createReportPdf(periodLabel: String, dateLabel: String, summary: List<Pair<String, String>>, sections: List<Pair<String, List<String>>>): ByteArray {
+private fun createReportPdf(ownerName: String, email: String, phone: String, periodLabel: String, dateLabel: String, summary: List<Pair<String, String>>, sections: List<Pair<String, List<String>>>): ByteArray {
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
@@ -175,11 +175,15 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         canvas = page!!.canvas
         if (pageNumber == 1) {
             canvas!!.drawText("TRACKIT  /  PERSONAL FINANCE", margin, 39f, brandPaint)
-            canvas!!.drawText("Financial report", margin, 77f, titlePaint)
-            canvas!!.drawText("$periodLabel  •  $dateLabel", margin, 98f, boldPaint)
+            val ownerPaint = Paint(boldPaint).apply { textSize = 13f }
+            canvas!!.drawText(ownerName.ifBlank { "TrackIt user" }, margin, 64f, ownerPaint)
+            val contactDetails = listOf(email, phone).filter { it.isNotBlank() }.joinToString("  •  ")
+            if (contactDetails.isNotBlank()) canvas!!.drawText(contactDetails, margin, 80f, mutedPaint)
+            canvas!!.drawText("Financial report", margin, 112f, titlePaint)
+            canvas!!.drawText("$periodLabel  •  $dateLabel", margin, 133f, boldPaint)
             val generated = "Generated " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
-            canvas!!.drawText(generated, pageWidth - margin - mutedPaint.measureText(generated), 98f, mutedPaint)
-            y = 126f
+            canvas!!.drawText(generated, pageWidth - margin - mutedPaint.measureText(generated), 133f, mutedPaint)
+            y = 160f
         } else {
             canvas!!.drawText("TRACKIT  /  FINANCIAL REPORT", margin, 38f, brandPaint)
             canvas!!.drawLine(margin, 50f, pageWidth - margin, 50f, linePaint)
@@ -427,6 +431,10 @@ fun ReportScreen(
 ) {
     var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
     val context = LocalContext.current
+    val profilePreferences = remember { context.getSharedPreferences("trackit_personal_profile", android.content.Context.MODE_PRIVATE) }
+    val profileName = profilePreferences.getString("full_name", "").orEmpty()
+    val profileEmail = profilePreferences.getString("email", "").orEmpty()
+    val profilePhone = profilePreferences.getString("phone", "").orEmpty()
     var pendingCsv by remember { mutableStateOf("") }
     var pendingPdf by remember { mutableStateOf(ByteArray(0)) }
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -866,7 +874,7 @@ fun ReportScreen(
                             "Fuliza outstanding" to reportKes(fulizaOutstanding),
                             "Money owed to you" to reportKes(totalOwedToMe)
                         )
-                        pendingPdf = createReportPdf(periodLabel, dateLabel, summaryRows, listOf(
+                        pendingPdf = createReportPdf(profileName, profileEmail, profilePhone, periodLabel, dateLabel, summaryRows, listOf(
                             "Spending breakdown" to categoryRows,
                             "Allowance overview" to allowanceRows,
                             "Savings" to savingsRows,
