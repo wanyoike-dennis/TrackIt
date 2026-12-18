@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.MonthlyBudget
+import com.inventsolutions.trackit.data.local.ExpenseCategory
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
@@ -64,6 +66,7 @@ private fun formatKes(minor: Long): String {
 fun BudgetScreen(
     monthLabel: String,
     budgets: List<MonthlyBudget>,
+    expenseCategories: List<ExpenseCategory>,
     monthlyIncome: Long,
     monthlySavingsActual: Long,
     spendingByCategory: Map<String, Long>,
@@ -79,7 +82,14 @@ fun BudgetScreen(
     var budgetType by remember { mutableStateOf(MonthlyBudget.ONE_TIME) }
     var showBudgetForm by remember { mutableStateOf(false) }
     var isSavingsForm by remember { mutableStateOf(false) }
+    var categoryMenuExpanded by remember { mutableStateOf(false) }
 
+    val availableExpenseCategories = expenseCategories
+        .filter { it.transactionType == ExpenseCategory.EXPENSE && it.isActive }
+        .map { it.name.trim() }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase(Locale.ROOT) }
+        .sortedBy { it.lowercase(Locale.ROOT) }
     val daysInMonth = remember { Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH) }
     val savingsPlan = budgets.firstOrNull { it.budgetType == MonthlyBudget.SAVINGS_ALLOCATION }
     val expenseBudgets = budgets
@@ -116,7 +126,8 @@ fun BudgetScreen(
         val savedCategory = if (isSavingsForm) MonthlyBudget.SAVINGS_CATEGORY else category.trim()
         val savedType = if (isSavingsForm) MonthlyBudget.SAVINGS_ALLOCATION else budgetType
         when {
-            savedCategory.isBlank() -> validation = "Enter a category."
+            savedCategory.isBlank() -> validation = "Select an expense category."
+            !isSavingsForm && editingBudgetId == null && availableExpenseCategories.none { it.equals(savedCategory, true) } -> validation = "Choose a category from the list."
             budgets.any { it.id != editingBudgetId && it.category.equals(savedCategory, ignoreCase = true) } ->
                 validation = "A budget for this category already exists this month."
             minor == null || minor <= 0L -> validation = "Enter a valid amount greater than zero."
@@ -161,14 +172,40 @@ fun BudgetScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!isSavingsForm) {
-                        OutlinedTextField(
-                            value = category,
-                            onValueChange = { category = it; validation = null },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Category (e.g. Food)") },
-                            singleLine = true,
-                            readOnly = editingBudgetId != null
-                        )
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { if (editingBudgetId == null) categoryMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = editingBudgetId == null,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                            ) {
+                                Text(category.ifBlank { "Select an expense category" }, modifier = Modifier.weight(1f))
+                                Text(if (editingBudgetId == null) "⌄" else "")
+                            }
+                            DropdownMenu(
+                                expanded = categoryMenuExpanded,
+                                onDismissRequest = { categoryMenuExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                availableExpenseCategories.forEach { categoryName ->
+                                    DropdownMenuItem(
+                                        text = { Text(categoryName) },
+                                        onClick = {
+                                            category = categoryName
+                                            categoryMenuExpanded = false
+                                            validation = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        if (availableExpenseCategories.isEmpty() && editingBudgetId == null) {
+                            Text(
+                                "Create an expense category before setting its budget.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Text("Budget style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
