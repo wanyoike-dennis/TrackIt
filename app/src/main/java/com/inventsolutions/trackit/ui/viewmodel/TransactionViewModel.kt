@@ -679,13 +679,21 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         if (category.isBlank() || limitMinor <= 0L) return
         viewModelScope.launch {
             try {
-                if (budgetType != MonthlyBudget.SAVINGS_ALLOCATION) {
-                    categoryRepository.ensureCategory(category)
+                val budgetCategory = if (budgetType == MonthlyBudget.SAVINGS_ALLOCATION) {
+                    MonthlyBudget.SAVINGS_CATEGORY
+                } else {
+                    val existing = categoryRepository.findByName(category, ExpenseCategory.EXPENSE)
+                    if (existing != null) {
+                        existing.name
+                    } else {
+                        val createdId = categoryRepository.ensureCategory(category, ExpenseCategory.EXPENSE)
+                        createdId?.let { categoryRepository.findById(it)?.name } ?: category.trim()
+                    }
                 }
                 budgetRepository.save(
                     MonthlyBudget(
                         monthKey = monthKey,
-                        category = category.trim(),
+                        category = budgetCategory,
                         budgetType = budgetType,
                         limitMinor = limitMinor
                     )
