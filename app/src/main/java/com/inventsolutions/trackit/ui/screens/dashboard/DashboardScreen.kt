@@ -678,11 +678,23 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 )
             } else if (selectedTab == "Activity") {
                 Column(Modifier.fillMaxSize()) {
-                    SectionSegmentedTabs(
-                        selected = activitySection,
-                        options = listOf("Activity", "Reports"),
-                        onSelected = { activitySection = it }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Activity",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        InlineSectionTabs(
+                            selected = activitySection,
+                            options = listOf("Activity", "Reports"),
+                            onSelected = { activitySection = it }
+                        )
+                    }
                     Box(Modifier.weight(1f)) {
                         if (activitySection == "Activity") {
                             TransactionHistoryScreen(
@@ -1924,36 +1936,34 @@ private fun QuickAction(
 }
 
 @Composable
-private fun SectionSegmentedTabs(
+private fun InlineSectionTabs(
     selected: String,
     options: List<String>,
     onSelected: (String) -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(13.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             options.forEach { option ->
                 val active = selected == option
                 Box(
-                    modifier = Modifier.weight(1f)
-                        .clip(RoundedCornerShape(11.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
                         .background(
                             if (active) MaterialTheme.colorScheme.secondaryContainer
                             else Color.Transparent
                         )
                         .clickable { onSelected(option) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 11.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = option,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant
