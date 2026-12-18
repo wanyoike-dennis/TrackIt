@@ -211,6 +211,15 @@ object TrackItBackupManager {
                 GROUP BY type, lower(trim(category))
             """.trimIndent())
             sqlDb.execSQL("""
+                INSERT OR IGNORE INTO expense_categories
+                (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis)
+                SELECT category, lower(trim(category)), type, NULL, 'category', 1, 0,
+                       CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM recurring_transactions
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+                GROUP BY type, lower(trim(category))
+            """.trimIndent())
+            sqlDb.execSQL("""
                 UPDATE transactions SET categoryId = (
                     SELECT id FROM expense_categories
                     WHERE transactionType = transactions.type
