@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -164,6 +165,16 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 noticeMessage = "Couldn't access that folder. Please choose another folder."
                 notice = true
             }
+        }
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "Profile") {
+            autoBackupFolder = AutomaticBackup.folder(context)
+            autoBackupEnabled = AutomaticBackup.enabled(context)
+            val result = AutomaticBackup.lastResult(context)
+            val time = AutomaticBackup.lastTime(context)
+            autoBackupStatus = if (time > 0L) "$result · " +
+                SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(time)) else result
         }
     }
     val createBackupLauncher = rememberLauncherForActivityResult(
