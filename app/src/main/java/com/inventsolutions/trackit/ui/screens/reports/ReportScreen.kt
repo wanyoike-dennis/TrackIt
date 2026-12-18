@@ -107,90 +107,83 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 42f
+    val margin = 38f
     val contentWidth = pageWidth - margin * 2
     val bottom = pageHeight - 62f
+    val brand = android.graphics.Color.rgb(18, 75, 68)
     val ink = android.graphics.Color.rgb(35, 49, 47)
     val muted = android.graphics.Color.rgb(105, 119, 115)
-    val brand = android.graphics.Color.rgb(18, 75, 68)
     val pale = android.graphics.Color.rgb(240, 246, 244)
-    val rule = android.graphics.Color.rgb(222, 231, 227)
+    val rule = android.graphics.Color.rgb(218, 228, 224)
     val white = android.graphics.Color.WHITE
 
     val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = brand
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textSize = 10f
+        textSize = 9.5f
     }
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textSize = 23f
+        textSize = 22f
     }
-    val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = brand
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = white
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textSize = 11f
+        textSize = 8f
     }
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-        textSize = 9.5f
+        textSize = 8.2f
     }
-    val valuePaint = Paint(bodyPaint).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textSize = 12f
-    }
+    val boldPaint = Paint(bodyPaint).apply { typeface = Typeface.create("sans-serif", Typeface.BOLD) }
     val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = muted
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-        textSize = 8.5f
+        textSize = 8f
     }
-    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pale; style = Paint.Style.FILL }
+    val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = brand }
+    val alternateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pale }
     val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = rule
-        strokeWidth = 0.8f
+        strokeWidth = 0.65f
         style = Paint.Style.STROKE
     }
-    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     var pageNumber = 0
     var page: PdfDocument.Page? = null
     var canvas: android.graphics.Canvas? = null
     var y = 0f
 
-    fun finishCurrentPage() {
+    fun finishPage() {
         val currentPage = page ?: return
-        val currentCanvas = canvas ?: return
-        currentCanvas.drawLine(margin, pageHeight - 48f, pageWidth - margin, pageHeight - 48f, linePaint)
-        currentCanvas.drawText("TrackIt  •  Personal finance report", margin, pageHeight - 31f, mutedPaint)
+        val c = canvas ?: return
+        c.drawLine(margin, pageHeight - 47f, pageWidth - margin, pageHeight - 47f, linePaint)
+        c.drawText("TrackIt  •  Personal finance report", margin, pageHeight - 29f, mutedPaint)
         val pageText = "Page $pageNumber"
-        currentCanvas.drawText(pageText, pageWidth - margin - mutedPaint.measureText(pageText), pageHeight - 31f, mutedPaint)
+        c.drawText(pageText, pageWidth - margin - mutedPaint.measureText(pageText), pageHeight - 29f, mutedPaint)
         document.finishPage(currentPage)
         page = null
         canvas = null
     }
 
     fun startPage() {
-        finishCurrentPage()
+        finishPage()
         pageNumber++
         page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page!!.canvas
-        val c = canvas!!
         if (pageNumber == 1) {
-            c.drawRoundRect(margin, 25f, pageWidth - margin, 34f, 4f, 4f, cardPaint)
-            c.drawRoundRect(margin, 25f, margin + 92f, 34f, 4f, 4f, fillPaint.apply { color = brand })
-            c.drawText("TRACKIT  /  FINANCE", margin, 58f, brandPaint)
-            c.drawText("Financial report", margin, 91f, titlePaint)
-            c.drawText(periodLabel, margin, 113f, sectionPaint)
-            c.drawText(dateLabel, margin, 130f, mutedPaint)
+            canvas!!.drawText("TRACKIT  /  PERSONAL FINANCE", margin, 39f, brandPaint)
+            canvas!!.drawText("Financial report", margin, 77f, titlePaint)
+            canvas!!.drawText("$periodLabel  •  $dateLabel", margin, 98f, boldPaint)
             val generated = "Generated " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
-            c.drawText(generated, pageWidth - margin - mutedPaint.measureText(generated), 130f, mutedPaint)
-            y = 158f
+            canvas!!.drawText(generated, pageWidth - margin - mutedPaint.measureText(generated), 98f, mutedPaint)
+            y = 126f
         } else {
-            c.drawText("TRACKIT  /  FINANCIAL REPORT", margin, 39f, brandPaint)
-            c.drawLine(margin, 51f, pageWidth - margin, 51f, linePaint)
-            y = 76f
+            canvas!!.drawText("TRACKIT  /  FINANCIAL REPORT", margin, 38f, brandPaint)
+            canvas!!.drawLine(margin, 50f, pageWidth - margin, 50f, linePaint)
+            y = 70f
         }
     }
 
@@ -198,82 +191,149 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
         if (y + height > bottom) startPage()
     }
 
-    fun wrappedLines(text: String, paint: Paint, width: Float): List<String> {
-        val result = mutableListOf<String>()
+    fun wrapCell(value: String, paint: Paint, width: Float): List<String> {
+        val lines = mutableListOf<String>()
         var line = ""
-        text.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+        value.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
             val candidate = if (line.isEmpty()) word else "$line $word"
             if (line.isNotEmpty() && paint.measureText(candidate) > width) {
-                result += line
+                lines += line
                 line = word
-            } else {
-                line = candidate
-            }
+            } else line = candidate
         }
-        if (line.isNotEmpty()) result += line
-        return result.ifEmpty { listOf("") }
+        if (line.isNotEmpty()) lines += line
+        return lines.ifEmpty { listOf("—") }
     }
 
-    fun drawSectionHeading(heading: String) {
-        ensureSpace(34f)
-        val c = canvas!!
-        c.drawRoundRect(margin, y - 13f, pageWidth - margin, y + 8f, 5f, 5f, cardPaint)
-        c.drawText(heading.uppercase(Locale.getDefault()), margin + 10f, y + 1f, sectionPaint)
-        y += 27f
+    fun drawTable(headers: List<String>, rows: List<List<String>>, weights: List<Float>, rightAlignLast: Boolean = false) {
+        val normalizedWeights = if (weights.size == headers.size) weights else List(headers.size) { 1f }
+        val totalWeight = normalizedWeights.sum().coerceAtLeast(1f)
+        val widths = normalizedWeights.map { contentWidth * it / totalWeight }
+        val headerHeight = 25f
+
+        fun drawHeader() {
+            ensureSpace(headerHeight + 12f)
+            var x = margin
+            canvas!!.drawRoundRect(margin, y - 16f, pageWidth - margin, y + 9f, 4f, 4f, headerFill)
+            headers.forEachIndexed { index, label ->
+                canvas!!.drawText(label, x + 7f, y, headerPaint)
+                x += widths[index]
+            }
+            y += headerHeight
+        }
+
+        drawHeader()
+        rows.forEachIndexed { rowIndex, row ->
+            val cells = headers.indices.map { row.getOrNull(it).orEmpty() }
+            val wrapped = cells.mapIndexed { index, value ->
+                wrapCell(value, bodyPaint, (widths[index] - 14f).coerceAtLeast(28f))
+            }
+            val lineCount = wrapped.maxOfOrNull { it.size } ?: 1
+            val rowHeight = (lineCount * 11f + 10f).coerceAtLeast(22f)
+            if (y + rowHeight > bottom) {
+                startPage()
+                drawHeader()
+            }
+            if (rowIndex % 2 == 0) {
+                canvas!!.drawRect(margin, y - 14f, pageWidth - margin, y + rowHeight - 7f, alternateFill)
+            }
+            var x = margin
+            cells.forEachIndexed { index, _ ->
+                val paint = if (index == 0) boldPaint else bodyPaint
+                wrapped[index].forEachIndexed { lineIndex, line ->
+                    val cellWidth = widths[index]
+                    val textX = if (rightAlignLast && index == cells.lastIndex) {
+                        x + cellWidth - 7f - paint.measureText(line)
+                    } else x + 7f
+                    canvas!!.drawText(line, textX, y + lineIndex * 11f, paint)
+                }
+                x += widths[index]
+            }
+            y += rowHeight
+            canvas!!.drawLine(margin, y - 7f, pageWidth - margin, y - 7f, linePaint)
+        }
+        y += 14f
+    }
+
+    fun sectionTable(heading: String, rows: List<String>) {
+        ensureSpace(35f)
+        canvas!!.drawText(heading.uppercase(Locale.getDefault()), margin, y, brandPaint)
+        y += 12f
+        when (heading) {
+            "Spending breakdown" -> drawTable(
+                listOf("Category", "Amount (KES)", "Share"),
+                rows.map { row ->
+                    val match = Regex("^(.*): (KSh .*) \\((.*)\\)$").matchEntire(row)
+                    if (match != null) listOf(match.groupValues[1], match.groupValues[2], match.groupValues[3])
+                    else listOf(row, "", "")
+                },
+                listOf(2.1f, 1.3f, 0.7f)
+            )
+            "Allowance overview" -> drawTable(
+                listOf("Allowance", "Usage details"),
+                rows.map { row ->
+                    val parts = row.split(": ", limit = 2)
+                    listOf(parts.firstOrNull().orEmpty(), parts.getOrNull(1).orEmpty())
+                },
+                listOf(1.1f, 2f)
+            )
+            "Savings" -> drawTable(
+                listOf("Goal / account", "Savings details"),
+                rows.map { row ->
+                    val parts = row.split(": ", limit = 2)
+                    listOf(parts.firstOrNull().orEmpty(), parts.getOrNull(1).orEmpty())
+                },
+                listOf(1.1f, 2f)
+            )
+            "Debt & money owed" -> drawTable(
+                listOf("Person / facility", "Balance details"),
+                rows.map { row ->
+                    val parts = row.split(": ", limit = 2)
+                    listOf(parts.firstOrNull().orEmpty(), parts.getOrNull(1).orEmpty())
+                },
+                listOf(1.1f, 2f)
+            )
+            "Transaction activity" -> drawTable(
+                listOf("Date", "Type", "Category", "Description", "Amount (KES)"),
+                rows.map { row ->
+                    val parts = row.split(" · ")
+                    if (parts.size >= 5) listOf(parts[0], parts[1], parts[2], parts[3], parts.drop(4).joinToString(" · "))
+                    else listOf(row, "", "", "", "")
+                },
+                listOf(0.9f, 0.7f, 1f, 1.8f, 1.1f),
+                rightAlignLast = true
+            )
+            else -> drawTable(listOf("Details"), rows.map { listOf(it) }, listOf(1f))
+        }
     }
 
     try {
         startPage()
-
-        drawSectionHeading("Financial overview")
-        val columns = 2
-        val gap = 10f
-        val cardWidth = (contentWidth - gap) / columns
-        summary.chunked(columns).forEach { row ->
-            ensureSpace(55f)
-            row.forEachIndexed { index, item ->
-                val left = margin + index * (cardWidth + gap)
-                val top = y - 12f
-                canvas!!.drawRoundRect(left, top, left + cardWidth, top + 43f, 7f, 7f, cardPaint)
-                canvas!!.drawText(item.first.uppercase(Locale.getDefault()), left + 10f, top + 15f, mutedPaint)
-                val value = item.second
-                val displayValue = if (value.length > 25) value.take(22) + "…" else value
-                canvas!!.drawText(displayValue, left + 10f, top + 33f, valuePaint)
-            }
-            y += 53f
-        }
-        y += 8f
-
+        canvas!!.drawText("FINANCIAL OVERVIEW", margin, y, brandPaint)
+        y += 12f
+        drawTable(
+            listOf("Metric", "Amount (KES)"),
+            summary.map { listOf(it.first, it.second.removePrefix("KSh ")) },
+            listOf(2f, 1f),
+            rightAlignLast = true
+        )
         sections.forEach { (heading, rows) ->
-            drawSectionHeading(heading)
             if (rows.isEmpty()) {
-                ensureSpace(24f)
-                canvas!!.drawText("No records for this section.", margin + 8f, y, mutedPaint)
-                y += 22f
+                ensureSpace(32f)
+                canvas!!.drawText(heading.uppercase(Locale.getDefault()), margin, y, brandPaint)
+                y += 15f
+                canvas!!.drawText("No records for this section.", margin + 7f, y, mutedPaint)
+                y += 20f
             } else {
-                rows.forEachIndexed { index, row ->
-                    val lines = wrappedLines(row, bodyPaint, contentWidth - 28f)
-                    val rowHeight = (lines.size * 13f + 12f).coerceAtLeast(25f)
-                    ensureSpace(rowHeight)
-                    val top = y - 12f
-                    if (index % 2 == 0) {
-                        canvas!!.drawRoundRect(margin, top, pageWidth - margin, top + rowHeight, 4f, 4f, cardPaint)
-                    }
-                    lines.forEachIndexed { lineIndex, line ->
-                        canvas!!.drawText(line, margin + 10f, y + lineIndex * 13f, bodyPaint)
-                    }
-                    y += rowHeight
-                }
+                sectionTable(heading, rows)
             }
-            y += 13f
         }
-
-        finishCurrentPage()
+        finishPage()
         val output = ByteArrayOutputStream()
         document.writeTo(output)
         return output.toByteArray()
     } finally {
-        finishCurrentPage()
+        finishPage()
         document.close()
     }
 }
