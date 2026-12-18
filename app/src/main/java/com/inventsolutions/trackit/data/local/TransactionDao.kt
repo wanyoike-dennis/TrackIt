@@ -17,6 +17,9 @@ interface TransactionDao {
     @Update
     suspend fun update(transaction: MoneyTransaction)
 
+    @Query("UPDATE transactions SET category = :newName WHERE category = :oldName AND type = :type")
+    suspend fun renameCategoryReferences(oldName: String, newName: String, type: String)
+
     @Query("DELETE FROM transactions WHERE id = :transactionId")
     suspend fun deleteById(transactionId: Long)
 
