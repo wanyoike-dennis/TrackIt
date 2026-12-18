@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -230,10 +231,18 @@ fun AccountsScreen(
     onReconcile: (Long, Long, String) -> Unit,
     onArchive: (FinancialAccount) -> Unit,
     onClearError: () -> Unit,
+    openTransferOnStart: Boolean = false,
+    onTransferPromptConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     var showAdd by remember { mutableStateOf(false) }
     var showTransfer by remember { mutableStateOf(false) }
+    LaunchedEffect(openTransferOnStart) {
+        if (openTransferOnStart) {
+            showTransfer = true
+            onTransferPromptConsumed()
+        }
+    }
     var editingAccount by remember { mutableStateOf<FinancialAccount?>(null) }
     var selectedAccount by remember { mutableStateOf<FinancialAccount?>(null) }
     var showReconcile by remember { mutableStateOf(false) }
