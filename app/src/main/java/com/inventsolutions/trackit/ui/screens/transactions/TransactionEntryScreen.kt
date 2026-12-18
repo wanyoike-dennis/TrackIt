@@ -138,6 +138,15 @@ fun TransactionEntryScreen(
     val categoryNames = selectableCategories.map { it.name }
         .distinctBy { it.trim().lowercase(Locale.getDefault()) }
         .sortedBy { it.lowercase(Locale.getDefault()) }
+    val categoryById = selectableCategories.associateBy { it.id }
+    val rootCategories = selectableCategories
+        .filter { it.parentCategoryId == null }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+    val selectedCategoryEntity = selectableCategories.firstOrNull { it.name.equals(category, true) }
+    val selectedCategoryLabel = selectedCategoryEntity?.let { selected ->
+        selected.parentCategoryId?.let(categoryById::get)?.name?.let { parent -> "$parent › ${selected.name}" }
+            ?: selected.name
+    } ?: category
     val selectedDate = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
     val selectedMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(dateEpochMillis))
     val currentMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
@@ -342,7 +351,7 @@ fun TransactionEntryScreen(
                             onClick = { categoryMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(category.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
+                            Text(selectedCategoryLabel.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
                             Text("⌄")
                         }
                         if (categoryMenuExpanded) {
@@ -350,8 +359,8 @@ fun TransactionEntryScreen(
                             onDismissRequest = { categoryMenuExpanded = false; categorySearch = "" },
                             title = {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Choose category", fontWeight = FontWeight.Bold)
-                                    Text("Select where this expense belongs.", style = MaterialTheme.typography.bodySmall,
+                                    Text("Choose expense subgroup", fontWeight = FontWeight.Bold)
+                                    Text("Choose the specific type of expense under its main category.", style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             },
@@ -359,7 +368,7 @@ fun TransactionEntryScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     OutlinedTextField(
                                         value = categorySearch, onValueChange = { categorySearch = it },
-                                        modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search categories") },
+                                        modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search categories and subgroups") },
                                         singleLine = true,
                                         leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                     )
@@ -367,51 +376,67 @@ fun TransactionEntryScreen(
                                         modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        val filteredCategories = categoryNames.filter { name ->
-                                            val parent = selectableCategories.firstOrNull { it.name.equals(name, true) }
-                                                ?.parentCategoryId?.let { id -> selectableCategories.firstOrNull { it.id == id }?.name }
-                                            name.contains(categorySearch, true) || parent?.contains(categorySearch, true) == true
+                                        val search = categorySearch.trim()
+                                        val matchingRoots = rootCategories.filter { parent ->
+                                            val children = selectableCategories.filter { it.parentCategoryId == parent.id }
+                                            parent.name.contains(search, true) || children.any { it.name.contains(search, true) }
                                         }
-                                        filteredCategories.forEach { name ->
-                                            val item = selectableCategories.firstOrNull { it.name.equals(name, true) }
-                                            val parent = item?.parentCategoryId?.let { id ->
-                                                selectableCategories.firstOrNull { it.id == id }?.name
-                                            }
-                                            val budget = budgets
-                                                .filter { it.category.trim().equals(name.trim(), true) }
-                                                .maxByOrNull { it.createdAtEpochMillis }
-                                            val isSelected = category.equals(name, true)
-                                            Surface(
-                                                modifier = Modifier.fillMaxWidth().clickable {
-                                                    category = name
-                                                    categoryMenuExpanded = false
-                                                    categorySearch = ""
-                                                    if (errorMessage != null) onClearError()
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                                border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                                        Text(
-                                                            listOfNotNull(parent, budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: "No budget").joinToString(" · "),
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                                                        )
+                                        matchingRoots.forEach { parent ->
+                                            val children = selectableCategories
+                                                .filter { it.parentCategoryId == parent.id }
+                                                .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
+                                                .sortedBy { it.name.lowercase(Locale.ROOT) }
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text(
+                                                    parent.name.uppercase(Locale.ROOT),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                val options = if (children.isEmpty()) listOf(parent) else children
+                                                options.forEach { option ->
+                                                    val name = option.name
+                                                    val budget = budgets
+                                                        .filter { it.category.trim().equals(name.trim(), true) }
+                                                        .maxByOrNull { it.createdAtEpochMillis }
+                                                    val isSelected = category.equals(name, true)
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxWidth().clickable {
+                                                            category = name
+                                                            categoryMenuExpanded = false
+                                                            categorySearch = ""
+                                                            if (errorMessage != null) onClearError()
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            if (children.isNotEmpty()) {
+                                                                Text("↳", color = MaterialTheme.colorScheme.primary)
+                                                                Spacer(Modifier.padding(horizontal = 4.dp))
+                                                            }
+                                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                                                Text(
+                                                                    budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: "No budget set",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                            if (isSelected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                                        }
                                                     }
-                                                    if (isSelected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                         }
-                                        if (filteredCategories.isEmpty()) {
-                                            Text("No matching categories.", modifier = Modifier.padding(vertical = 18.dp),
+                                        if (matchingRoots.isEmpty()) {
+                                            Text("No matching categories or subgroups.", modifier = Modifier.padding(vertical = 18.dp),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
