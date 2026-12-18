@@ -625,7 +625,7 @@ fun ReportScreen(
                     Text("Export the selected period as a detailed PDF or spreadsheet-friendly CSV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         pendingCsv = transactionCsv(current, currentEntries, financialRecords)
-                        exportLauncher.launch("TrackIt_Report_\${periodLabel.replace(" ", "_")}.csv")
+                        exportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.csv")
                     }, modifier = Modifier.fillMaxWidth()) {
                         TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save CSV report")
                     }
@@ -633,31 +633,31 @@ fun ReportScreen(
                         val dateFormat = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
                         val activityRows = buildList {
                             current.sortedBy { it.dateEpochMillis }.forEach { transaction ->
-                                add("\${dateFormat.format(Date(transaction.dateEpochMillis))} · \${transaction.type} · \${transaction.category.ifBlank { "Uncategorized" }} · \${transaction.description.ifBlank { transaction.paymentMethod }} · \${reportKes(transaction.amountMinor)}")
+                                add("${dateFormat.format(Date(transaction.dateEpochMillis))} · ${transaction.type} · ${transaction.category.ifBlank { "Uncategorized" }} · ${transaction.description.ifBlank { transaction.paymentMethod }} · ${reportKes(transaction.amountMinor)}")
                             }
                             currentEntries.sortedBy { it.createdAtEpochMillis }.forEach { entry ->
                                 val record = financialRecords.firstOrNull { it.id == entry.financialRecordId }
                                 if (record?.type != FinancialRecord.CLIENT_RECEIVABLE) {
-                                    add("\${dateFormat.format(Date(entry.createdAtEpochMillis))} · \${entry.entryType} · \${record?.title ?: "Financial plan"} · \${entry.note.ifBlank { "—" }} · \${reportKes(entry.amountMinor)}")
+                                    add("${dateFormat.format(Date(entry.createdAtEpochMillis))} · ${entry.entryType} · ${record?.title ?: "Financial plan"} · ${entry.note.ifBlank { "—" }} · ${reportKes(entry.amountMinor)}")
                                 }
                             }
                         }
                         val savingsRows = (savingsGoals + savingsAccounts).map { record ->
-                            "\${record.title}: \${reportKes(record.currentMinor)} saved" +
-                                if (record.targetMinor > 0L) " of \${reportKes(record.targetMinor)} target" else ""
+                            "${record.title}: ${reportKes(record.currentMinor)} saved" +
+                                if (record.targetMinor > 0L) " of ${reportKes(record.targetMinor)} target" else ""
                         }
                         val debtRows = buildList {
                             personalDebts.forEach { record ->
-                                add("\${record.title}: \${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} outstanding")
+                                add("${record.title}: ${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} outstanding")
                             }
-                            if (fulizaOutstanding > 0L) add("Fuliza: \${reportKes(fulizaOutstanding)} outstanding")
+                            if (fulizaOutstanding > 0L) add("Fuliza: ${reportKes(fulizaOutstanding)} outstanding")
                             debtsOwedToMe.forEach { record ->
-                                add("\${record.title}: \${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} owed to you")
+                                add("${record.title}: ${reportKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} owed to you")
                             }
                         }
                         val categoryRows = categorySpending.map { category ->
                             val share = if (totalCategorySpend > 0L) category.amount.toDouble() / totalCategorySpend * 100.0 else 0.0
-                            "\${category.name}: \${reportKes(category.amount)} (\${String.format(Locale.US, "%.1f", share)}%)"
+                            "${category.name}: ${reportKes(category.amount)} (${String.format(Locale.US, "%.1f", share)}%)"
                         }
                         val summaryRows = listOf(
                             "Income" to reportKes(income),
@@ -675,7 +675,7 @@ fun ReportScreen(
                             "Debt & money owed" to debtRows,
                             "Transaction activity" to activityRows
                         ))
-                        pdfExportLauncher.launch("TrackIt_Report_\${periodLabel.replace(" ", "_")}.pdf")
+                        pdfExportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.pdf")
                     }, modifier = Modifier.fillMaxWidth()) {
                         TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save PDF report")
                     }
