@@ -141,9 +141,9 @@ fun TransactionEntryScreen(
     val selectedDate = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
     val selectedMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(dateEpochMillis))
     val currentMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-    val selectedBudget = if (isIncome || selectedMonthKey != currentMonthKey) null else budgets.firstOrNull {
-        it.category.equals(category, ignoreCase = true)
-    }
+    val selectedBudget = if (isIncome || selectedMonthKey != currentMonthKey) null else budgets
+        .filter { it.category.trim().equals(category.trim(), ignoreCase = true) }
+        .maxByOrNull { it.createdAtEpochMillis }
     val selectedDayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(dateEpochMillis))
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val monthSpend = if (selectedBudget != null && selectedMonthKey == currentMonthKey) {
@@ -377,7 +377,9 @@ fun TransactionEntryScreen(
                                             val parent = item?.parentCategoryId?.let { id ->
                                                 selectableCategories.firstOrNull { it.id == id }?.name
                                             }
-                                            val budget = budgets.firstOrNull { it.category.equals(name, true) }
+                                            val budget = budgets
+                                                .filter { it.category.trim().equals(name.trim(), true) }
+                                                .maxByOrNull { it.createdAtEpochMillis }
                                             val isSelected = category.equals(name, true)
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth().clickable {
