@@ -145,15 +145,21 @@ private fun ActivityFilterDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        Surface(
+            modifier = Modifier.height(32.dp).clickable { expanded = true },
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f),
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shape = RoundedCornerShape(50)
         ) {
-            Text(selectedLabel, modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.labelLarge)
-            Text("▾", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(selectedLabel, maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium)
+                Text("▾", style = MaterialTheme.typography.labelSmall)
+            }
         }
         DropdownMenu(
             expanded = expanded,
@@ -286,32 +292,32 @@ fun TransactionHistoryScreen(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        TextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            placeholder = { Text("Search transactions", style = MaterialTheme.typography.bodyMedium) },
+            leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, size = 20.dp) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+            )
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.weight(1f).height(48.dp),
-                placeholder = { Text("Search transactions", style = MaterialTheme.typography.bodyMedium) },
-                leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, size = 20.dp) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                )
-            )
             ActivityFilterDropdown(
-                modifier = Modifier.width(112.dp),
                 selectedLabel = when (typeFilter) {
-                    TransactionTypeFilter.ALL -> "All"
+                    TransactionTypeFilter.ALL -> "All activity"
                     TransactionTypeFilter.INCOME -> "Income"
                     TransactionTypeFilter.EXPENSE -> "Expenses"
                     TransactionTypeFilter.TRANSFERS -> "Transfers"
@@ -328,14 +334,7 @@ fun TransactionHistoryScreen(
                 ).map { it.first to it.second.name },
                 onSelected = { selected -> typeFilter = TransactionTypeFilter.valueOf(selected) }
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
             ActivityFilterDropdown(
-                modifier = Modifier.width(142.dp),
                 selectedLabel = when (periodFilter) {
                     TransactionPeriodFilter.ALL_TIME -> "All time"
                     TransactionPeriodFilter.THIS_MONTH -> "This month"
