@@ -722,7 +722,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 onBackToHome = { activitySection = "Activity"; selectedTab = "Home" },
                                 onAddRecurringTransaction = viewModel::addRecurringTransaction,
                                 onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
-                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction
+                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction,
+                                onOpenSavingsGoals = { selectedTab = "Money" }
                             )
                         }
                     }
@@ -765,7 +766,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 onBackToHome = { budgetsSection = "Budgets"; selectedTab = "Home" },
                                 onAddRecurringTransaction = viewModel::addRecurringTransaction,
                                 onSetRecurringTransactionActive = viewModel::setRecurringTransactionActive,
-                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction
+                                onDeleteRecurringTransaction = viewModel::deleteRecurringTransaction,
+                                onOpenSavingsGoals = { selectedTab = "Money" }
                             )
                         }
                     }
