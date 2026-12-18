@@ -1528,15 +1528,13 @@ private fun OverviewCard(
             .padding(horizontal = 20.dp, vertical = 19.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("MY MONEY", color = Color(0xFFB8C2D1),
-                    style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
-                Text("Available balance", color = mutedText, style = MaterialTheme.typography.bodySmall)
-            }
+            Text("Available balance", color = mutedText,
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f))
             Text(monthLabel, color = Color(0xFFE5EAF1),
                 style = MaterialTheme.typography.labelSmall)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(amountText, Modifier.weight(1f), color = Color.White,
                 style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold,
@@ -1549,17 +1547,15 @@ private fun OverviewCard(
                 BalancePrivacyGlyph(visible = balancesVisible)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Surface(color = Color.White.copy(alpha = 0.09f), shape = RoundedCornerShape(10.dp)) {
-            Text(
-                if (balancesVisible) "This month  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(abs(monthlyNet)).removePrefix("KSh ")} net" else "This month  •••••• net",
-                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                color = mutedText, style = MaterialTheme.typography.labelMedium
-            )
-        }
-        Spacer(Modifier.height(17.dp))
-        HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-        Spacer(Modifier.height(13.dp))
+        Spacer(Modifier.height(5.dp))
+        Text(
+            if (balancesVisible) "Monthly net  ${if (monthlyNet < 0L) "− " else "+ "}${formatKes(abs(monthlyNet))}"
+            else "Monthly net  ••••••",
+            color = mutedText, style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.13f), thickness = 1.dp)
+        Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("INCOME", color = Color(0xFFB8C2D1),
@@ -1568,7 +1564,7 @@ private fun OverviewCard(
                     color = Color(0xFF6EE7B7), style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.16f)))
+            Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.13f)))
             Column(Modifier.weight(1f).padding(start = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("SPENDING", color = Color(0xFFB8C2D1),
