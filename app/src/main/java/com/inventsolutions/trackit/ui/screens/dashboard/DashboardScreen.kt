@@ -9,9 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +67,6 @@ import com.inventsolutions.trackit.data.local.FinancialRecordEntry
 import com.inventsolutions.trackit.ui.theme.TrackItBackgroundDark
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 import com.inventsolutions.trackit.ui.theme.TrackItNavyElevated
-import com.inventsolutions.trackit.ui.theme.TrackItNavySurface
 import com.inventsolutions.trackit.ui.theme.TrackItTheme
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -575,7 +572,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 6.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
@@ -978,7 +974,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             modifier = Modifier.fillMaxWidth().clickable { selectedTab = "Money" },
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
                                 Modifier.fillMaxWidth().padding(18.dp),
@@ -1075,7 +1070,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                                 colors = CardDefaults.cardColors(
                                                     containerColor = MaterialTheme.colorScheme.surface
                                                 ),
-                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                             ) {
                                                 Column(
                                                     Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
@@ -1192,7 +1186,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             Card(
                                 shape = RoundedCornerShape(18.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f))
                             ) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(16.dp),
@@ -1217,7 +1210,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 modifier = Modifier.clickable { selectedTab = "Budgets" },
                                 shape = RoundedCornerShape(22.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(18.dp),
@@ -1291,7 +1283,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             Card(
                                 shape = RoundedCornerShape(22.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 if (recentItems.isEmpty()) {
                                     Column(Modifier.fillMaxWidth().padding(22.dp),
@@ -1323,7 +1314,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(16.dp),
@@ -1389,7 +1379,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 modifier = Modifier.fillMaxWidth().clickable { selectedTab = "Money" },
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f))
                             ) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(16.dp),
@@ -1518,14 +1507,13 @@ private fun OverviewCard(
 ) {
     val isDark = MaterialTheme.colorScheme.background == TrackItBackgroundDark
     val cardShape = RoundedCornerShape(26.dp)
-    val cardBackground = if (isDark) TrackItNavyElevated else TrackItNavy
+    val cardBackground = if (isDark) Color(0xFF1B2B43) else TrackItNavy
     val mutedText = Color(0xFFD0D7E2)
     val amountText = if (balancesVisible) formatKes(available) else "KSh ••••••"
 
     Column(
         Modifier.fillMaxWidth().clip(cardShape).background(cardBackground)
-            .then(if (isDark) Modifier.border(1.dp, TrackItNavySurface, cardShape) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 19.dp)
+                        .padding(horizontal = 20.dp, vertical = 19.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Available balance", color = mutedText,
@@ -1637,7 +1625,6 @@ private fun CompactCashFlowEmptyState(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
@@ -1716,7 +1703,6 @@ private fun WeeklyCashFlowCard(days: List<WeeklyCashFlow>) {
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -1856,7 +1842,6 @@ private fun DashboardMetricCard(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(14.dp),
@@ -1897,7 +1882,6 @@ private fun QuickAction(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
