@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -135,6 +136,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     var activitySection by remember { mutableStateOf("Activity") }
     var budgetsSection by remember { mutableStateOf("Budgets") }
     var showLogOptions by remember { mutableStateOf(false) }
+    var logFabExtended by remember { mutableStateOf(true) }
     var openTransferOnAccounts by remember { mutableStateOf(false) }
     var balancesVisible by remember { mutableStateOf(true) }
     val smsImportOnboardingPreferences = remember {
@@ -613,15 +615,26 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         },
         floatingActionButton = {
             if (entryType == null && selectedTab in setOf("Home", "Activity", "Budgets", "Accounts")) {
-                ExtendedFloatingActionButton(
-                    onClick = { showLogOptions = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Text("+", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(7.dp))
-                    Text("Log", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (selectedTab == "Activity" && !logFabExtended) {
+                    FloatingActionButton(
+                        onClick = { showLogOptions = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Text("+", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    ExtendedFloatingActionButton(
+                        onClick = { showLogOptions = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Text("+", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(7.dp))
+                        Text("Log", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -681,7 +694,10 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 errorMessage = uiState.errorMessage,
                                 onBack = { selectedTab = "Home"; viewModel.clearError() },
                                 onUpdate = viewModel::updateTransaction,
-                                onDelete = viewModel::deleteTransaction
+                                onDelete = viewModel::deleteTransaction,
+                                onScrollDirectionChanged = { scrollingDown ->
+                                    logFabExtended = !scrollingDown
+                                }
                             )
                         } else {
                             ReportScreen(
