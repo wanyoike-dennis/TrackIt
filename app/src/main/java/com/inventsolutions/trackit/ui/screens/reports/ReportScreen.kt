@@ -107,86 +107,176 @@ private fun createReportPdf(periodLabel: String, dateLabel: String, summary: Lis
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 44f
-    val maxWidth = pageWidth - margin * 2
-    val bottom = pageHeight - 54f
+    val margin = 42f
+    val contentWidth = pageWidth - margin * 2
+    val bottom = pageHeight - 62f
+    val ink = android.graphics.Color.rgb(35, 49, 47)
+    val muted = android.graphics.Color.rgb(105, 119, 115)
+    val brand = android.graphics.Color.rgb(18, 75, 68)
+    val pale = android.graphics.Color.rgb(240, 246, 244)
+    val rule = android.graphics.Color.rgb(222, 231, 227)
+    val white = android.graphics.Color.WHITE
+
+    val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = brand
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textSize = 10f
+    }
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(18, 75, 68); textSize = 25f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = ink
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textSize = 23f
     }
-    val headingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(25, 55, 52); textSize = 14f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = brand
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textSize = 11f
     }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(55, 65, 65); textSize = 10.5f }
-    val valuePaint = Paint(bodyPaint).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val mutedPaint = Paint(bodyPaint).apply { color = android.graphics.Color.rgb(105, 115, 112); textSize = 9f }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textSize = 9.5f
+    }
+    val valuePaint = Paint(bodyPaint).apply {
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textSize = 12f
+    }
+    val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = muted
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textSize = 8.5f
+    }
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pale; style = Paint.Style.FILL }
+    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = rule
+        strokeWidth = 0.8f
+        style = Paint.Style.STROKE
+    }
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
     var pageNumber = 0
     var page: PdfDocument.Page? = null
     var canvas: android.graphics.Canvas? = null
     var y = 0f
 
+    fun finishCurrentPage() {
+        val currentPage = page ?: return
+        val currentCanvas = canvas ?: return
+        currentCanvas.drawLine(margin, pageHeight - 48f, pageWidth - margin, pageHeight - 48f, linePaint)
+        currentCanvas.drawText("TrackIt  •  Personal finance report", margin, pageHeight - 31f, mutedPaint)
+        val pageText = "Page $pageNumber"
+        currentCanvas.drawText(pageText, pageWidth - margin - mutedPaint.measureText(pageText), pageHeight - 31f, mutedPaint)
+        document.finishPage(currentPage)
+        page = null
+        canvas = null
+    }
+
     fun startPage() {
-        page?.let { document.finishPage(it) }
+        finishCurrentPage()
         pageNumber++
         page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page!!.canvas
-        canvas!!.drawText("TRACKIT", margin, 35f, mutedPaint)
-        canvas!!.drawText("FINANCIAL REPORT", margin, 72f, titlePaint)
-        canvas!!.drawText("Page $pageNumber", pageWidth - margin - 42f, pageHeight - 25f, mutedPaint)
-        y = 104f
+        val c = canvas!!
+        if (pageNumber == 1) {
+            c.drawRoundRect(margin, 25f, pageWidth - margin, 34f, 4f, 4f, cardPaint)
+            c.drawRoundRect(margin, 25f, margin + 92f, 34f, 4f, 4f, fillPaint.apply { color = brand })
+            c.drawText("TRACKIT  /  FINANCE", margin, 58f, brandPaint)
+            c.drawText("Financial report", margin, 91f, titlePaint)
+            c.drawText(periodLabel, margin, 113f, sectionPaint)
+            c.drawText(dateLabel, margin, 130f, mutedPaint)
+            val generated = "Generated " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+            c.drawText(generated, pageWidth - margin - mutedPaint.measureText(generated), 130f, mutedPaint)
+            y = 158f
+        } else {
+            c.drawText("TRACKIT  /  FINANCIAL REPORT", margin, 39f, brandPaint)
+            c.drawLine(margin, 51f, pageWidth - margin, 51f, linePaint)
+            y = 76f
+        }
     }
+
     fun ensureSpace(height: Float) {
         if (y + height > bottom) startPage()
     }
-    fun writeWrapped(text: String, paint: Paint, indent: Float = 0f, gap: Float = 4f) {
+
+    fun wrappedLines(text: String, paint: Paint, width: Float): List<String> {
+        val result = mutableListOf<String>()
         var line = ""
-        for (word in text.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+        text.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
             val candidate = if (line.isEmpty()) word else "$line $word"
-            if (line.isNotEmpty() && paint.measureText(candidate) > maxWidth - indent) {
-                ensureSpace(paint.textSize + gap)
-                canvas!!.drawText(line, margin + indent, y, paint)
-                y += paint.textSize + gap
+            if (line.isNotEmpty() && paint.measureText(candidate) > width) {
+                result += line
                 line = word
-            } else line = candidate
+            } else {
+                line = candidate
+            }
         }
-        if (line.isNotEmpty()) {
-            ensureSpace(paint.textSize + gap)
-            canvas!!.drawText(line, margin + indent, y, paint)
-            y += paint.textSize + gap
-        }
+        if (line.isNotEmpty()) result += line
+        return result.ifEmpty { listOf("") }
     }
+
+    fun drawSectionHeading(heading: String) {
+        ensureSpace(34f)
+        val c = canvas!!
+        c.drawRoundRect(margin, y - 13f, pageWidth - margin, y + 8f, 5f, 5f, cardPaint)
+        c.drawText(heading.uppercase(Locale.getDefault()), margin + 10f, y + 1f, sectionPaint)
+        y += 27f
+    }
+
     try {
         startPage()
-        writeWrapped("$periodLabel  ·  $dateLabel", mutedPaint, gap = 5f)
-        writeWrapped("Generated " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date()), mutedPaint)
-        y += 12f
-        writeWrapped("FINANCIAL OVERVIEW", headingPaint, gap = 9f)
-        summary.forEach { (label, value) ->
-            ensureSpace(20f)
-            canvas!!.drawText(label, margin, y, bodyPaint)
-            canvas!!.drawText(value, pageWidth - margin - valuePaint.measureText(value), y, valuePaint)
-            y += 19f
+
+        drawSectionHeading("Financial overview")
+        val columns = 2
+        val gap = 10f
+        val cardWidth = (contentWidth - gap) / columns
+        summary.chunked(columns).forEach { row ->
+            ensureSpace(55f)
+            row.forEachIndexed { index, item ->
+                val left = margin + index * (cardWidth + gap)
+                val top = y - 12f
+                canvas!!.drawRoundRect(left, top, left + cardWidth, top + 43f, 7f, 7f, cardPaint)
+                canvas!!.drawText(item.first.uppercase(Locale.getDefault()), left + 10f, top + 15f, mutedPaint)
+                val value = item.second
+                val displayValue = if (value.length > 25) value.take(22) + "…" else value
+                canvas!!.drawText(displayValue, left + 10f, top + 33f, valuePaint)
+            }
+            y += 53f
         }
-        y += 10f
+        y += 8f
+
         sections.forEach { (heading, rows) ->
-            ensureSpace(34f)
-            writeWrapped(heading.uppercase(Locale.getDefault()), headingPaint, gap = 8f)
-            if (rows.isEmpty()) writeWrapped("No records for this section.", mutedPaint, indent = 8f)
-            else rows.forEach { writeWrapped("• $it", bodyPaint, indent = 8f, gap = 5f) }
-            y += 12f
+            drawSectionHeading(heading)
+            if (rows.isEmpty()) {
+                ensureSpace(24f)
+                canvas!!.drawText("No records for this section.", margin + 8f, y, mutedPaint)
+                y += 22f
+            } else {
+                rows.forEachIndexed { index, row ->
+                    val lines = wrappedLines(row, bodyPaint, contentWidth - 28f)
+                    val rowHeight = (lines.size * 13f + 12f).coerceAtLeast(25f)
+                    ensureSpace(rowHeight)
+                    val top = y - 12f
+                    if (index % 2 == 0) {
+                        canvas!!.drawRoundRect(margin, top, pageWidth - margin, top + rowHeight, 4f, 4f, cardPaint)
+                    }
+                    lines.forEachIndexed { lineIndex, line ->
+                        canvas!!.drawText(line, margin + 10f, y + lineIndex * 13f, bodyPaint)
+                    }
+                    y += rowHeight
+                }
+            }
+            y += 13f
         }
-        document.finishPage(page!!)
-        page = null
+
+        finishCurrentPage()
         val output = ByteArrayOutputStream()
         document.writeTo(output)
         return output.toByteArray()
     } finally {
-        page?.let { document.finishPage(it) }
+        finishCurrentPage()
         document.close()
     }
 }
-
 private fun reportDayStart(source: Calendar): Calendar = (source.clone() as Calendar).apply {
     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }
