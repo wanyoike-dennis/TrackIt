@@ -532,18 +532,29 @@ fun ReportScreen(
         ReportPeriod.TODAY -> "Today"; ReportPeriod.THIS_WEEK -> "This week"
         ReportPeriod.THIS_MONTH -> "This month"; ReportPeriod.ALL_TIME -> "All time"
     }
+    fun reportDateRangeLabel(startMillis: Long, endMillis: Long): String {
+        val startDate = Date(startMillis)
+        val endDate = Date(endMillis)
+        val sameMonth = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(startDate) ==
+            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(endDate)
+        val startText = SimpleDateFormat(if (sameMonth) "d" else "d MMM yyyy", Locale.getDefault()).format(startDate)
+        val endText = SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(endDate)
+        return "$startText to $endText"
+    }
     val dateLabel = when (selectedPeriod) {
-        ReportPeriod.TODAY -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(nowMillis))
-        ReportPeriod.THIS_WEEK -> "Since " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(range.start))
-        ReportPeriod.THIS_MONTH -> SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(nowMillis))
+        ReportPeriod.TODAY -> SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date(nowMillis))
+        ReportPeriod.THIS_WEEK, ReportPeriod.THIS_MONTH ->
+            reportDateRangeLabel(range.start, nowMillis)
         ReportPeriod.ALL_TIME -> if (transactions.isEmpty() && financialEntries.isEmpty()) "No activity yet" else
-            SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(
+            reportDateRangeLabel(
                 minOf(
                     transactions.minOfOrNull { it.dateEpochMillis } ?: Long.MAX_VALUE,
                     financialEntries.minOfOrNull { it.createdAtEpochMillis } ?: Long.MAX_VALUE
-                ).takeIf { it != Long.MAX_VALUE } ?: nowMillis
-            )) + " – " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(nowMillis))
+                ).takeIf { it != Long.MAX_VALUE } ?: nowMillis,
+                nowMillis
+            )
     }
+    val pdfFileName = "TrackIt_Report_" + dateLabel.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_') + ".pdf"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -862,7 +873,7 @@ fun ReportScreen(
                             "Debt & money owed" to debtRows,
                             "Transaction activity" to activityRows
                         ))
-                        pdfExportLauncher.launch("TrackIt_Report_${periodLabel.replace(" ", "_")}.pdf")
+                        pdfExportLauncher.launch(pdfFileName)
                     }, modifier = Modifier.fillMaxWidth()) {
                         TrackItIcon(R.drawable.ic_lucide_download, null); Text("Save PDF report")
                     }
