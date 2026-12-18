@@ -19,6 +19,7 @@ import com.inventsolutions.trackit.data.repository.ExpenseCategoryRepository
 import com.inventsolutions.trackit.data.repository.MonthlyBudgetRepository
 import com.inventsolutions.trackit.data.repository.TransactionRepository
 import com.inventsolutions.trackit.notifications.BudgetNotifications
+import com.inventsolutions.trackit.notifications.PaydayAutomation
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,7 +64,11 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                     BudgetNotifications.show(
                         app,
                         if (dueDate < now) "Financial item overdue" else "Financial item due soon",
-                        "${record.title}: ${formatKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} remaining.",
+                        if (record.type == FinancialRecord.FULIZA_FACILITY) {
+                            "${record.title}: outstanding debt ${formatKes(record.currentMinor)}."
+                        } else {
+                            "${record.title}: ${formatKes((record.targetMinor - record.currentMinor).coerceAtLeast(0L))} remaining."
+                        },
                         notificationId(record.id, "due-date")
                     )
                     preferences.edit().putBoolean(reminderKey, true).apply()
@@ -133,6 +138,26 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
     val uiState: StateFlow<TransactionUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val currentFacility = financialRecordDao.getByTypeAndTitle(
+                FinancialRecord.FULIZA_FACILITY,
+                "Fuliza M-PESA"
+            )
+            val legacyFulizaDebt = financialRecordDao.getByTypeAndTitle(
+                FinancialRecord.DEBT_I_OWE,
+                "Fuliza M-PESA"
+            )
+            if (currentFacility == null && legacyFulizaDebt != null) {
+                financialRecordDao.update(
+                    legacyFulizaDebt.copy(
+                        type = FinancialRecord.FULIZA_FACILITY,
+                        targetMinor = 0L,
+                        currentMinor = (legacyFulizaDebt.targetMinor - legacyFulizaDebt.currentMinor).coerceAtLeast(0L),
+                        notes = "Fuliza credit facility. Set your credit limit manually; the limit is not cash."
+                    )
+                )
+            }
+        }
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect { transactions ->
                 _uiState.update { it.copy(transactions = transactions) }
@@ -199,32 +224,66 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         if (title.isBlank() || category.isBlank() || amountMinor <= 0L ||
             type !in setOf(MoneyTransaction.INCOME, MoneyTransaction.EXPENSE) ||
             paymentMethod.isBlank() ||
-            frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.MONTHLY) ||
+            frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.BIWEEKLY, RecurringTransaction.MONTHLY) ||
+            (type == MoneyTransaction.INCOME && accountId == null) ||
             (accountId != null && _uiState.value.accounts.none { it.id == accountId && !it.archived })
         ) {
-            _uiState.update { it.copy(errorMessage = "Enter a title, valid amount, category, payment method and repeat frequency.") }
+            _uiState.update { it.copy(errorMessage = if (type == MoneyTransaction.INCOME && accountId == null)
+                "Select the account that will receive each recurring income payment."
+            else "Enter a title, valid amount, category, payment method and repeat frequency.") }
             return
         }
         viewModelScope.launch {
             try {
-                if (type == MoneyTransaction.EXPENSE) categoryRepository.ensureCategory(category.trim())
+                val normalizedCategory = category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, type)
                 recurringTransactionDao.insert(
                     RecurringTransaction(
                         title = title.trim(),
                         type = type,
                         amountMinor = amountMinor,
-                        category = category.trim(),
+                        category = normalizedCategory,
                         description = description.trim(),
                         paymentMethod = paymentMethod.trim(),
                         frequency = frequency,
                         nextRunEpochMillis = firstRunEpochMillis,
-                        accountId = accountId
+                        accountId = accountId,
+                        categoryId = categoryId
                     )
                 )
                 processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
                 _uiState.update { it.copy(errorMessage = null) }
             } catch (_: Exception) {
                 _uiState.update { it.copy(errorMessage = "Couldn't save the recurring transaction. Please try again.") }
+            }
+        }
+    }
+
+    fun updateRecurringTransaction(item: RecurringTransaction) {
+        val title = item.title.trim()
+        if (title.isBlank() || item.amountMinor <= 0L ||
+            item.frequency !in setOf(RecurringTransaction.WEEKLY, RecurringTransaction.BIWEEKLY, RecurringTransaction.MONTHLY) ||
+            item.type !in setOf(MoneyTransaction.INCOME, MoneyTransaction.EXPENSE) ||
+            (item.type == MoneyTransaction.INCOME && item.accountId == null) ||
+            (item.accountId != null && _uiState.value.accounts.none { it.id == item.accountId && !it.archived })
+        ) {
+            _uiState.update { it.copy(errorMessage = "Enter valid recurring income details and choose an active destination account.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val normalizedCategory = item.category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, item.type)
+                recurringTransactionDao.update(
+                    item.copy(title = title, category = normalizedCategory, categoryId = categoryId)
+                )
+                processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
+            }.onSuccess {
+                _uiState.update { state -> state.copy(errorMessage = null) }
+            }.onFailure {
+                _uiState.update { state -> state.copy(errorMessage = "Couldn't save these recurring income changes.") }
             }
         }
     }
@@ -234,6 +293,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             runCatching {
                 recurringTransactionDao.update(item.copy(active = active))
                 if (active) processDueRecurringTransactions()
+                PaydayAutomation.scheduleNext(app)
             }
                 .onSuccess { _uiState.update { state -> state.copy(errorMessage = null) } }
                 .onFailure { _uiState.update { state -> state.copy(errorMessage = "Couldn't update this recurring transaction.") } }
@@ -253,15 +313,22 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         recurringTransactionDao.due(now).forEach { item ->
             runCatching {
                 database.withTransaction {
-                    val occurrenceDate = item.nextRunEpochMillis
+                    val current = recurringTransactionDao.getById(item.id)
+                    if (current == null || !current.active || current.nextRunEpochMillis > now) return@withTransaction
+                    val occurrenceDate = current.nextRunEpochMillis
                     val nextRun = java.util.Calendar.getInstance().apply {
                         timeInMillis = occurrenceDate
                         do {
                             add(
                                 java.util.Calendar.DAY_OF_MONTH,
-                                if (item.frequency == RecurringTransaction.WEEKLY) 7 else 0
+                                when (item.frequency) { RecurringTransaction.WEEKLY -> 7; RecurringTransaction.BIWEEKLY -> 14; else -> 0 }
                             )
-                            if (item.frequency == RecurringTransaction.MONTHLY) add(java.util.Calendar.MONTH, 1)
+                            if (item.frequency == RecurringTransaction.MONTHLY) {
+                                val targetDay = get(java.util.Calendar.DAY_OF_MONTH)
+                                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                                add(java.util.Calendar.MONTH, 1)
+                                set(java.util.Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
+                            }
                         } while (timeInMillis <= now)
                     }.timeInMillis
                     database.transactionDao().insert(
@@ -272,10 +339,11 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                             description = listOf(item.title, item.description).filter { it.isNotBlank() }.joinToString(" — "),
                             paymentMethod = item.paymentMethod,
                             dateEpochMillis = occurrenceDate,
-                            accountId = item.accountId
+                            accountId = item.accountId,
+                            categoryId = item.categoryId
                         )
                     )
-                    recurringTransactionDao.update(item.copy(nextRunEpochMillis = nextRun))
+                    recurringTransactionDao.update(current.copy(nextRunEpochMillis = nextRun))
                 }
             }
         }
@@ -299,8 +367,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(errorMessage = "Choose or enter a category.") }
             return false
         }
+        if (type == MoneyTransaction.INCOME && accountId == null) {
+            _uiState.update { it.copy(errorMessage = "Select the account where this income was received.") }
+            return false
+        }
         if (accountId != null && _uiState.value.accounts.none { it.id == accountId && !it.archived }) {
-            _uiState.update { it.copy(errorMessage = "Choose an active account or leave the transaction unassigned.") }
+            _uiState.update { it.copy(errorMessage = "Choose an active account for this transaction.") }
             return false
         }
 
@@ -315,9 +387,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         return try {
             val normalizedCategory = category.trim()
-            if (type == MoneyTransaction.EXPENSE) {
-                categoryRepository.ensureCategory(normalizedCategory)
-            }
+            val categoryId = categoryRepository.ensureCategory(normalizedCategory, type)
             val transaction = MoneyTransaction(
                 type = type,
                 amountMinor = amountMinor,
@@ -326,7 +396,8 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                 paymentMethod = paymentMethod,
                 dateEpochMillis = dateEpochMillis,
                 allowanceRecordId = if (type == MoneyTransaction.EXPENSE) allowanceRecordId else null,
-                accountId = accountId
+                accountId = accountId,
+                categoryId = categoryId
             )
             val stateBeforeSave = _uiState.value
             database.withTransaction {
@@ -348,6 +419,82 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun createManagedCategory(name: String, transactionType: String, parentCategoryId: Long?) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || transactionType !in setOf(ExpenseCategory.EXPENSE, ExpenseCategory.INCOME)) {
+            _uiState.update { it.copy(errorMessage = "Enter a valid category name.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                if (parentCategoryId != null) {
+                    val parent = categoryRepository.findById(parentCategoryId)
+                        ?: error("The selected parent category no longer exists.")
+                    require(parent.isActive && parent.transactionType == transactionType && parent.parentCategoryId == null) {
+                        "Choose an active main category of the same transaction type."
+                    }
+                }
+                val existing = categoryRepository.findByName(trimmed, transactionType)
+                require(existing == null) {
+                    if (existing?.isActive == false) "This category is hidden. Restore it before using it again."
+                    else "A category with this name already exists."
+                }
+                categoryRepository.ensureCategory(trimmed, transactionType, parentCategoryId)
+            }.onSuccess {
+                _uiState.update { it.copy(errorMessage = null) }
+            }.onFailure { error ->
+                _uiState.update { it.copy(errorMessage = error.message ?: "Couldn't create this category.") }
+            }
+        }
+    }
+
+    fun renameManagedCategory(categoryId: Long, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Enter a category name.") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                database.withTransaction {
+                    val category = categoryRepository.findById(categoryId)
+                        ?: error("This category could not be found.")
+                    categoryRepository.renameCategory(category, trimmed)
+                    database.transactionDao().renameCategoryReferences(category.name, trimmed, category.transactionType)
+                    recurringTransactionDao.renameCategoryReferences(category.name, trimmed, category.transactionType)
+                    if (category.transactionType == ExpenseCategory.EXPENSE) {
+                        budgetRepository.renameCategoryReferences(category.name, trimmed)
+                    }
+                }
+                _uiState.update { it.copy(errorMessage = null) }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "Couldn't rename this category.")
+                }
+            }
+        }
+    }
+
+    fun restoreManagedCategory(categoryId: Long) {
+        viewModelScope.launch {
+            runCatching { categoryRepository.activateCategory(categoryId) }
+                .onSuccess { _uiState.update { it.copy(errorMessage = null) } }
+                .onFailure {
+                    _uiState.update { state -> state.copy(errorMessage = "Couldn't restore this category.") }
+                }
+        }
+    }
+
+    fun deactivateManagedCategory(categoryId: Long) {
+        viewModelScope.launch {
+            runCatching { categoryRepository.deactivateCategory(categoryId) }
+                .onSuccess { _uiState.update { it.copy(errorMessage = null) } }
+                .onFailure {
+                    _uiState.update { state -> state.copy(errorMessage = "Couldn't deactivate this category.") }
+                }
+        }
+    }
+
     fun createExpenseCategory(name: String, budgetLimitMinor: Long?, budgetType: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
@@ -360,7 +507,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             try {
-                categoryRepository.ensureCategory(trimmed)
+                val existingCategory = categoryRepository.findByName(trimmed, ExpenseCategory.EXPENSE)
+                if (existingCategory?.isActive == false) {
+                    categoryRepository.activateCategory(existingCategory.id)
+                } else if (existingCategory == null) {
+                    categoryRepository.ensureCategory(trimmed, ExpenseCategory.EXPENSE)
+                }
                 if (budgetLimitMinor != null) {
                     budgetRepository.save(
                         MonthlyBudget(
@@ -456,14 +608,14 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             try {
+                val normalizedCategory = transaction.category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, transaction.type)
                 val normalized = transaction.copy(
-                    category = transaction.category.trim(),
+                    category = normalizedCategory,
+                    categoryId = categoryId,
                     description = transaction.description.trim(),
                     paymentMethod = transaction.paymentMethod.trim()
                 )
-                if (normalized.type == MoneyTransaction.EXPENSE) {
-                    categoryRepository.ensureCategory(normalized.category)
-                }
                 val original = _uiState.value.transactions.firstOrNull { it.id == normalized.id }
                 database.withTransaction {
                     applyAllowanceChange(original, normalized)
@@ -527,11 +679,21 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         if (category.isBlank() || limitMinor <= 0L) return
         viewModelScope.launch {
             try {
-                categoryRepository.ensureCategory(category)
+                val budgetCategory = if (budgetType == MonthlyBudget.SAVINGS_ALLOCATION) {
+                    MonthlyBudget.SAVINGS_CATEGORY
+                } else {
+                    val existing = categoryRepository.findByName(category, ExpenseCategory.EXPENSE)
+                    if (existing != null) {
+                        existing.name
+                    } else {
+                        val createdId = categoryRepository.ensureCategory(category, ExpenseCategory.EXPENSE)
+                        createdId?.let { categoryRepository.findById(it)?.name } ?: category.trim()
+                    }
+                }
                 budgetRepository.save(
                     MonthlyBudget(
                         monthKey = monthKey,
-                        category = category.trim(),
+                        category = budgetCategory,
                         budgetType = budgetType,
                         limitMinor = limitMinor
                     )
@@ -561,7 +723,8 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         notes: String = "",
         savingsCategory: String = FinancialRecord.SAVINGS_GENERAL,
         contributionMethod: String = FinancialRecord.CONTRIBUTION_FLEXIBLE,
-        plannedContributionMinor: Long = 0L
+        plannedContributionMinor: Long = 0L,
+        currentMinor: Long = 0L
     ) {
         val invalidSavingsPlan = type == FinancialRecord.SAVINGS_GOAL && (
             savingsCategory.isBlank() ||
@@ -576,10 +739,11 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                     FinancialRecord.CONTRIBUTION_MONTHLY
                 ) && plannedContributionMinor <= 0L)
             )
-        if (type !in setOf(
+        if (currentMinor < 0L || type !in setOf(
                 FinancialRecord.DEBT_OWED_TO_ME,
                 FinancialRecord.CLIENT_RECEIVABLE,
                 FinancialRecord.DEBT_I_OWE,
+                FinancialRecord.FULIZA_FACILITY,
                 FinancialRecord.SAVINGS_GOAL,
                 FinancialRecord.SAVINGS_ACCOUNT,
                 FinancialRecord.ALLOWANCE
@@ -601,6 +765,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                         type = type,
                         title = title.trim(),
                         targetMinor = targetMinor,
+                        currentMinor = currentMinor,
                         dueDateEpochMillis = dueDateEpochMillis,
                         notes = notes.trim(),
                         savingsCategory = if (type == FinancialRecord.SAVINGS_GOAL) savingsCategory.trim() else FinancialRecord.SAVINGS_GENERAL,
@@ -864,6 +1029,46 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             }.onFailure {
                 _uiState.update { it.copy(errorMessage = "Couldn't record this transfer. Please try again.") }
             }
+        }
+    }
+
+    suspend fun addImportedAccountTransfer(
+        fromAccountId: Long,
+        toAccountId: Long,
+        amountMinor: Long,
+        dateEpochMillis: Long,
+        note: String
+    ): Boolean {
+        val state = _uiState.value
+        val source = state.accounts.firstOrNull { it.id == fromAccountId && !it.archived }
+        val destination = state.accounts.firstOrNull { it.id == toAccountId && !it.archived }
+        if (source == null || destination == null || fromAccountId == toAccountId || amountMinor <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Choose two different active accounts and enter a valid amount.") }
+            return false
+        }
+        val sourceBalance = accountBalanceMinor(fromAccountId) ?: 0L
+        if (amountMinor > sourceBalance) {
+            _uiState.update { it.copy(errorMessage = "This transfer is more than the available balance in " + source.name + ".") }
+            return false
+        }
+        _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+        return try {
+            database.withTransaction {
+                accountTransferDao.insert(
+                    AccountTransfer(
+                        fromAccountId = fromAccountId,
+                        toAccountId = toAccountId,
+                        amountMinor = amountMinor,
+                        note = note.trim(),
+                        dateEpochMillis = dateEpochMillis
+                    )
+                )
+            }
+            _uiState.update { it.copy(isSaving = false, errorMessage = null) }
+            true
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isSaving = false, errorMessage = "Couldn't save this account transfer. Please try again.") }
+            false
         }
     }
 

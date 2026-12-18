@@ -3,28 +3,32 @@ package com.inventsolutions.trackit.ui.screens.transactions
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,8 +37,11 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.inventsolutions.trackit.data.local.MoneyTransaction
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
@@ -58,6 +66,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.snapshotFlow
 
 private enum class TransactionTypeFilter { ALL, INCOME, EXPENSE, TRANSFERS, SAVINGS, DEBT }
 private enum class ActivityKind { INCOME, EXPENSE, TRANSFER, SAVINGS, DEBT }
@@ -89,45 +100,161 @@ private fun parseHistoryAmount(value: String): Long? = runCatching {
         .longValueExact()
 }.getOrNull()?.takeIf { it > 0L }
 
-private fun historyKes(amountMinor: Long): String {
+private val kenyanRecipientPhoneRegex = Regex("""(?<!\d)(?:\+?254|0)(?:7\d{8}|1\d{8})(?!\d)""")
+
+private fun cleanActivityText(value: String): String = value
+    .replace(kenyanRecipientPhoneRegex, "")
+    .replace(Regex("""\s+([·,|])"""), "$1")
+    .replace(Regex("""([·,|])\s*([·,|])"""), "$1")
+    .trim(' ', '-', ':', '·', ',', '|')
+
+private fun activityCategoryIcon(event: ActivityEvent): Int {
+    val category = event.transaction?.category.orEmpty().lowercase(Locale.ROOT)
+    return when {
+        event.kind == ActivityKind.TRANSFER -> R.drawable.ic_lucide_repeat
+        event.kind == ActivityKind.SAVINGS -> R.drawable.ic_lucide_piggy_bank
+        event.kind == ActivityKind.DEBT -> R.drawable.ic_lucide_landmark
+        event.kind == ActivityKind.INCOME -> R.drawable.ic_lucide_trending_up
+        category.contains("rent") || category.contains("home") || category.contains("house") -> R.drawable.ic_lucide_house
+        category.contains("bank") || category.contains("loan") || category.contains("debt") -> R.drawable.ic_lucide_landmark
+        category.contains("transport") || category.contains("fuel") || category.contains("travel") -> R.drawable.ic_lucide_activity
+        category.contains("saving") -> R.drawable.ic_lucide_piggy_bank
+        category.contains("transfer") -> R.drawable.ic_lucide_repeat
+        else -> R.drawable.ic_lucide_receipt
+    }
+}
+
+private fun historyKes(amountMinor: Long, showSign: Boolean = false): String {
     val absolute = abs(amountMinor)
     val formatter = NumberFormat.getNumberInstance(Locale("en", "KE")).apply {
         maximumFractionDigits = 2
         minimumFractionDigits = if (absolute % 100L == 0L) 0 else 2
     }
-    return "KSh " + formatter.format(absolute / 100.0)
+    val sign = if (!showSign || amountMinor == 0L) "" else if (amountMinor > 0L) "+" else "-"
+    return "${sign}KSh ${formatter.format(absolute / 100.0)}"
 }
 
 
+private data class ActivityFilterOption(
+    val label: String,
+    val value: String,
+    val subtitle: String,
+    val icon: Int
+)
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ActivityFilterDropdown(
     modifier: Modifier = Modifier,
     selectedLabel: String,
-    options: List<Pair<String, String>>,
+    options: List<ActivityFilterOption>,
     onSelected: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+
     Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+        Surface(
+            modifier = Modifier.height(32.dp).clickable { expanded = true },
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f),
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = RoundedCornerShape(50)
         ) {
-            Text(selectedLabel, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("▾")
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(selectedLabel, maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium)
+                Text("▾", style = MaterialTheme.typography.labelSmall)
+            }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
+    }
+
+    if (expanded) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.width(40.dp).height(4.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                RoundedCornerShape(50))
+                    )
+                }
+            }
         ) {
-            options.forEach { (label, value) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    onClick = {
-                        expanded = false
-                        onSelected(value)
-                    }
+            Column(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    selectedLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp, top = 2.dp)
                 )
+                options.forEach { option ->
+                    val selected = option.label == selectedLabel
+                    val accent = MaterialTheme.colorScheme.primary
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (selected) accent.copy(alpha = 0.10f)
+                                else androidx.compose.ui.graphics.Color.Transparent
+                            )
+                            .clickable {
+                                expanded = false
+                                onSelected(option.value)
+                            }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(36.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            color = if (selected) accent.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                TrackItIcon(
+                                    iconRes = option.icon,
+                                    contentDescription = null,
+                                    tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    size = 18.dp
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                option.subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (selected) {
+                            Text("✓", color = accent, style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
     }
@@ -143,7 +270,8 @@ fun TransactionHistoryScreen(
     errorMessage: String?,
     onBack: () -> Unit,
     onUpdate: (MoneyTransaction) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onScrollDirectionChanged: (Boolean) -> Unit = {}
 ) {
     var search by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf(TransactionTypeFilter.ALL) }
@@ -158,8 +286,14 @@ fun TransactionHistoryScreen(
     val allEvents = buildList {
         transactions.forEach { tx ->
             val kind = if (tx.type == MoneyTransaction.INCOME) ActivityKind.INCOME else ActivityKind.EXPENSE
-            add(ActivityEvent("tx-${tx.id}", kind, tx.description.ifBlank { tx.category },
-                listOf(tx.category, tx.paymentMethod).filter { it.isNotBlank() }.joinToString(" · "), tx.amountMinor, tx.dateEpochMillis, positive = kind == ActivityKind.INCOME, transaction = tx))
+            val rawTitle = tx.description.ifBlank { tx.category }
+            val phone = (rawTitle + " " + tx.paymentMethod).let { kenyanRecipientPhoneRegex.find(it)?.value }
+            val title = cleanActivityText(rawTitle).ifBlank { tx.category }
+            val details = listOf(phone, tx.category, tx.paymentMethod)
+                .filter { !it.isNullOrBlank() }
+                .distinct()
+                .joinToString(" · ")
+            add(ActivityEvent("tx-${tx.id}", kind, title, details, tx.amountMinor, tx.dateEpochMillis, positive = kind == ActivityKind.INCOME, transaction = tx))
         }
         accountTransfers.forEach { transfer ->
             val from = accountNames[transfer.fromAccountId] ?: "Account"
@@ -221,31 +355,49 @@ fun TransactionHistoryScreen(
     var selectedEvent by remember { mutableStateOf<ActivityEvent?>(null) }
     var editingTransaction by remember { mutableStateOf<MoneyTransaction?>(null) }
     var deleteCandidate by remember { mutableStateOf<MoneyTransaction?>(null) }
+    val activityListState = rememberLazyListState()
+
+    LaunchedEffect(activityListState) {
+        var previousPosition = 0 to 0
+        onScrollDirectionChanged(false)
+        snapshotFlow { activityListState.firstVisibleItemIndex to activityListState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .collect { position ->
+                val scrollingDown = position.first > previousPosition.first ||
+                    (position.first == previousPosition.first && position.second > previousPosition.second)
+                if (position != previousPosition) onScrollDirectionChanged(scrollingDown)
+                previousPosition = position
+            }
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Activity", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Your complete money movement timeline.", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        OutlinedTextField(
-            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search transactions") }, leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null) }, placeholder = { Text("Description, category, account or record") },
-            singleLine = true
+        TextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            placeholder = { Text("Search transactions", style = MaterialTheme.typography.bodyMedium) },
+            leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, size = 20.dp) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+            )
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             ActivityFilterDropdown(
-                modifier = Modifier.weight(1f),
                 selectedLabel = when (typeFilter) {
                     TransactionTypeFilter.ALL -> "All activity"
                     TransactionTypeFilter.INCOME -> "Income"
@@ -255,26 +407,34 @@ fun TransactionHistoryScreen(
                     TransactionTypeFilter.DEBT -> "Debt"
                 },
                 options = listOf(
-                    "All activity" to TransactionTypeFilter.ALL,
-                    "Income" to TransactionTypeFilter.INCOME,
-                    "Expenses" to TransactionTypeFilter.EXPENSE,
-                    "Transfers" to TransactionTypeFilter.TRANSFERS,
-                    "Savings" to TransactionTypeFilter.SAVINGS,
-                    "Debt" to TransactionTypeFilter.DEBT
-                ).map { it.first to it.second.name },
+                    ActivityFilterOption("All activity", TransactionTypeFilter.ALL.name,
+                        "Every transaction and money movement", R.drawable.ic_lucide_receipt),
+                    ActivityFilterOption("Income", TransactionTypeFilter.INCOME.name,
+                        "Money received · salary, sales & deposits", R.drawable.ic_lucide_trending_up),
+                    ActivityFilterOption("Expenses", TransactionTypeFilter.EXPENSE.name,
+                        "Money spent · M-Pesa sends, fare & cash out", R.drawable.ic_lucide_trending_down),
+                    ActivityFilterOption("Transfers", TransactionTypeFilter.TRANSFERS.name,
+                        "Movement between your accounts", R.drawable.ic_lucide_repeat),
+                    ActivityFilterOption("Savings", TransactionTypeFilter.SAVINGS.name,
+                        "Contributions and withdrawals", R.drawable.ic_lucide_piggy_bank),
+                    ActivityFilterOption("Debt", TransactionTypeFilter.DEBT.name,
+                        "Repayments and collections", R.drawable.ic_lucide_landmark)
+                ),
                 onSelected = { selected -> typeFilter = TransactionTypeFilter.valueOf(selected) }
             )
             ActivityFilterDropdown(
-                modifier = Modifier.weight(1f),
                 selectedLabel = when (periodFilter) {
                     TransactionPeriodFilter.ALL_TIME -> "All time"
                     TransactionPeriodFilter.THIS_MONTH -> "This month"
                     TransactionPeriodFilter.CUSTOM -> "Custom dates"
                 },
                 options = listOf(
-                    "All time" to TransactionPeriodFilter.ALL_TIME.name,
-                    "This month" to TransactionPeriodFilter.THIS_MONTH.name,
-                    "Custom range" to TransactionPeriodFilter.CUSTOM.name
+                    ActivityFilterOption("All time", TransactionPeriodFilter.ALL_TIME.name,
+                        "Show activity from any date", R.drawable.ic_lucide_calendar),
+                    ActivityFilterOption("This month", TransactionPeriodFilter.THIS_MONTH.name,
+                        "Only activity in the current month", R.drawable.ic_lucide_calendar),
+                    ActivityFilterOption("Custom dates", TransactionPeriodFilter.CUSTOM.name,
+                        "Choose a start and end date", R.drawable.ic_lucide_calendar)
                 ),
                 onSelected = { selected ->
                     when (TransactionPeriodFilter.valueOf(selected)) {
@@ -302,19 +462,39 @@ fun TransactionHistoryScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             shape = RoundedCornerShape(18.dp)
         ) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Income", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(historyKes(filteredIncome), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        historyKes(filteredIncome, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
                 }
-                Column(Modifier.weight(1f)) {
+                Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Expenses", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(historyKes(filteredExpenses), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        historyKes(-filteredExpenses, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1
+                    )
                 }
-                Column(Modifier.weight(1f)) {
+                Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Net", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text((if (filteredNet >= 0) "+ " else "− ") + historyKes(filteredNet), style = MaterialTheme.typography.titleSmall,
-                        color = if (filteredNet >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Text(
+                        historyKes(filteredNet, showSign = true),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = if (filteredNet >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -332,27 +512,112 @@ fun TransactionHistoryScreen(
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                state = activityListState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 filtered.groupBy { DateFormat.getDateInstance(DateFormat.FULL).format(Date(it.dateMillis)) }.forEach { (dateLabel, events) ->
-                    item(key = "date-$dateLabel") {
-                        Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                    }
-                    items(events, key = { it.key }) { event ->
-                        val positive = event.positive
-                        val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else (if (positive) "+ " else "− ") + historyKes(event.amountMinor)
-                        Card(modifier = Modifier.fillMaxWidth().clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event },
-                            shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    Text(event.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(when (event.kind) { ActivityKind.INCOME -> "Income"; ActivityKind.EXPENSE -> "Expense"; ActivityKind.TRANSFER -> "Transfer"; ActivityKind.SAVINGS -> "Savings"; ActivityKind.DEBT -> "Debt" },
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    item(key = "date-group-$dateLabel") {
+                        val dayNet = events
+                            .filter { it.kind == ActivityKind.INCOME || it.kind == ActivityKind.EXPENSE }
+                            .sumOf { if (it.kind == ActivityKind.INCOME) it.amountMinor else -it.amountMinor }
+                        val dayNetColor = when {
+                            dayNet > 0L -> MaterialTheme.colorScheme.primary
+                            dayNet < 0L -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        dateLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        historyKes(dayNet, showSign = true),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = dayNetColor
+                                    )
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Text(amount, color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                events.forEachIndexed { index, event ->
+                                    if (index > 0) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                        )
+                                    }
+                                    val positive = event.positive
+                                    val amount = if (event.kind == ActivityKind.TRANSFER) historyKes(event.amountMinor) else historyKes(if (positive) event.amountMinor else -event.amountMinor, showSign = true)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clickable { if (event.transaction != null) selectedTransaction = event.transaction else selectedEvent = event }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.size(36.dp),
+                                            shape = RoundedCornerShape(11.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                TrackItIcon(
+                                                    activityCategoryIcon(event),
+                                                    null,
+                                                    tint = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    size = 19.dp
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                event.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                event.subtitle.ifBlank {
+                                                    when (event.kind) {
+                                                        ActivityKind.INCOME, ActivityKind.EXPENSE -> event.transaction?.category.orEmpty()
+                                                        ActivityKind.TRANSFER -> "Account movement"
+                                                        ActivityKind.SAVINGS -> "Savings activity"
+                                                        ActivityKind.DEBT -> "Debt activity"
+                                                    }
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            amount,
+                                            color = if (positive) MaterialTheme.colorScheme.primary else if (event.kind == ActivityKind.TRANSFER) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

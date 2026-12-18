@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -25,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -78,6 +83,13 @@ fun TransactionEntryScreen(
     expenseCategories: List<ExpenseCategory>,
     allowances: List<FinancialRecord>,
     accounts: List<FinancialAccount>,
+    initialAmountMinor: Long? = null,
+    initialDescription: String = "",
+    initialDateEpochMillis: Long = System.currentTimeMillis(),
+    initialPaymentMethod: String = "M-Pesa",
+    screenTitle: String? = null,
+    screenSubtitle: String? = null,
+    submitButtonLabel: String? = null,
     onBack: () -> Unit,
     onClearError: () -> Unit,
     onCreateCategory: (name: String, budgetLimitMinor: Long?, budgetType: String) -> Unit,
@@ -93,12 +105,17 @@ fun TransactionEntryScreen(
     ) -> Unit
 ) {
     val context = LocalContext.current
-    var amount by remember { mutableStateOf("") }
+    var amount by remember(initialAmountMinor) {
+        mutableStateOf(initialAmountMinor?.let {
+            BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString()
+        }.orEmpty())
+    }
     var category by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var paymentMethod by remember { mutableStateOf("M-Pesa") }
+    var description by remember(initialDescription) { mutableStateOf(initialDescription) }
+    var paymentMethod by remember(initialPaymentMethod) { mutableStateOf(initialPaymentMethod) }
     var paymentMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var categorySearch by remember { mutableStateOf("") }
     var allowanceMenuExpanded by remember { mutableStateOf(false) }
     var selectedAllowanceId by remember { mutableStateOf<Long?>(null) }
     var selectedAccountId by remember { mutableStateOf<Long?>(null) }
@@ -109,19 +126,33 @@ fun TransactionEntryScreen(
     var newBudgetAmount by remember { mutableStateOf("") }
     var newBudgetType by remember { mutableStateOf(MonthlyBudget.ONE_TIME) }
     var categoryDialogError by remember { mutableStateOf<String?>(null) }
-    var dateEpochMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var dateEpochMillis by remember(initialDateEpochMillis) { mutableStateOf(initialDateEpochMillis) }
 
     val isIncome = type == MoneyTransaction.INCOME
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
-    val categoryNames = (expenseCategories.map { it.name } + budgets.map { it.category })
+    val categoryType = if (isIncome) ExpenseCategory.INCOME else ExpenseCategory.EXPENSE
+    // Main categories and subcategories are both valid transaction choices.
+    val selectableCategories = expenseCategories.filter { category ->
+        category.transactionType == categoryType && category.isActive
+    }
+    val categoryNames = selectableCategories.map { it.name }
         .distinctBy { it.trim().lowercase(Locale.getDefault()) }
         .sortedBy { it.lowercase(Locale.getDefault()) }
+    val categoryById = selectableCategories.associateBy { it.id }
+    val rootCategories = selectableCategories
+        .filter { it.parentCategoryId == null }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+    val selectedCategoryEntity = selectableCategories.firstOrNull { it.name.equals(category, true) }
+    val selectedCategoryLabel = selectedCategoryEntity?.let { selected ->
+        selected.parentCategoryId?.let(categoryById::get)?.name?.let { parent -> "$parent › ${selected.name}" }
+            ?: selected.name
+    } ?: category
     val selectedDate = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
     val selectedMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(dateEpochMillis))
     val currentMonthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-    val selectedBudget = if (isIncome || selectedMonthKey != currentMonthKey) null else budgets.firstOrNull {
-        it.category.equals(category, ignoreCase = true)
-    }
+    val selectedBudget = if (isIncome || selectedMonthKey != currentMonthKey) null else budgets
+        .filter { it.category.trim().equals(category.trim(), ignoreCase = true) }
+        .maxByOrNull { it.createdAtEpochMillis }
     val selectedDayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(dateEpochMillis))
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val monthSpend = if (selectedBudget != null && selectedMonthKey == currentMonthKey) {
@@ -253,19 +284,19 @@ fun TransactionEntryScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    if (isIncome) "Add income" else "Add expense",
+                    screenTitle ?: if (isIncome) "Add income" else "Add expense",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (isIncome) "Record money you received." else "Record money you spent.",
+                    screenSubtitle ?: if (isIncome) "Record money you received." else "Record money you spent.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(onClick = onBack) { TrackItIcon(R.drawable.ic_lucide_arrow_left, null); Text("Cancel") }
+            OutlinedButton(onClick = onBack) { Text("Cancel") }
         }
 
         Card(
@@ -320,48 +351,111 @@ fun TransactionEntryScreen(
                             onClick = { categoryMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(category.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
+                            Text(selectedCategoryLabel.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
                             Text("⌄")
                         }
-                        DropdownMenu(
-                            expanded = categoryMenuExpanded,
-                            onDismissRequest = { categoryMenuExpanded = false }
-                        ) {
-                            categoryNames.forEach { name ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(name)
-                                            val budget = budgets.firstOrNull { it.category.equals(name, ignoreCase = true) }
-                                            if (budget != null) {
+                        if (categoryMenuExpanded) {
+                            AlertDialog(
+                            onDismissRequest = { categoryMenuExpanded = false; categorySearch = "" },
+                            title = {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Choose expense subgroup", fontWeight = FontWeight.Bold)
+                                    Text("Choose the specific type of expense under its main category.", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedTextField(
+                                        value = categorySearch, onValueChange = { categorySearch = it },
+                                        modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search categories and subgroups") },
+                                        singleLine = true,
+                                        leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val search = categorySearch.trim()
+                                        val matchingRoots = rootCategories.filter { parent ->
+                                            val children = selectableCategories.filter { it.parentCategoryId == parent.id }
+                                            parent.name.contains(search, true) || children.any { it.name.contains(search, true) }
+                                        }
+                                        matchingRoots.forEach { parent ->
+                                            val children = selectableCategories
+                                                .filter { it.parentCategoryId == parent.id }
+                                                .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
+                                                .sortedBy { it.name.lowercase(Locale.ROOT) }
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text(
-                                                    "Budget: ${formatKes(budget.limitMinor)}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    parent.name.uppercase(Locale.ROOT),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.Bold
                                                 )
-                                            } else {
-                                                Text("No budget set", style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                val options = if (children.isEmpty()) listOf(parent) else children
+                                                options.forEach { option ->
+                                                    val name = option.name
+                                                    val budget = budgets
+                                                        .filter { it.category.trim().equals(name.trim(), true) }
+                                                        .maxByOrNull { it.createdAtEpochMillis }
+                                                    val isSelected = category.equals(name, true)
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxWidth().clickable {
+                                                            category = name
+                                                            categoryMenuExpanded = false
+                                                            categorySearch = ""
+                                                            if (errorMessage != null) onClearError()
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            if (children.isNotEmpty()) {
+                                                                Text("↳", color = MaterialTheme.colorScheme.primary)
+                                                                Spacer(Modifier.padding(horizontal = 4.dp))
+                                                            }
+                                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                                                Text(
+                                                                    budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: "No budget set",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                            if (isSelected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
-                                    },
-                                    onClick = {
-                                        category = name
-                                        categoryMenuExpanded = false
-                                        if (errorMessage != null) onClearError()
+                                        if (matchingRoots.isEmpty()) {
+                                            Text("No matching categories or subgroups.", modifier = Modifier.padding(vertical = 18.dp),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                        }
                                     }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("+ Create new category") },
-                                onClick = {
+                                }
+                            },
+                            confirmButton = {
+                                OutlinedButton(onClick = {
                                     categoryMenuExpanded = false
+                                    categorySearch = ""
                                     newCategoryName = ""
                                     newBudgetAmount = ""
                                     createBudgetNow = false
                                     categoryDialogError = null
                                     createCategoryDialog = true
-                                }
+                                }) { Text("+ Create category") }
+                            },
+                            dismissButton = {
+                                OutlinedButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) { Text("Cancel") }
+                            }
                             )
                         }
                         if (selectedBudget != null) {
@@ -465,26 +559,46 @@ fun TransactionEntryScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Account (optional)", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { accountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.name ?: "Not assigned to an account")
+                    val activeAccounts = accounts.filter { !it.archived }
+                    Text(
+                        if (isIncome) "Destination account *" else "Account (optional)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { accountMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = activeAccounts.isNotEmpty()
+                    ) {
+                        Text(
+                            activeAccounts.firstOrNull { it.id == selectedAccountId }?.name
+                                ?: if (isIncome) "Choose where this income was received" else "Not assigned to an account"
+                        )
                     }
                     DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Not assigned") }, onClick = {
-                            selectedAccountId = null
-                            accountMenuExpanded = false
-                        })
-                        accounts.filter { !it.archived }.forEach { account ->
+                        if (!isIncome) {
+                            DropdownMenuItem(text = { Text("Not assigned") }, onClick = {
+                                selectedAccountId = null
+                                accountMenuExpanded = false
+                            })
+                        }
+                        activeAccounts.forEach { account ->
                             DropdownMenuItem(text = { Text(account.name) }, onClick = {
                                 selectedAccountId = account.id
                                 accountMenuExpanded = false
                             })
                         }
                     }
-                    Text("Choose where this money came from or went. Account balances update from transactions recorded after the account opening date.",
+                    Text(
+                        when {
+                            isIncome && activeAccounts.isEmpty() -> "Create an account in Accounts before recording income."
+                            isIncome -> "Select the account that received this income. This is required."
+                            else -> "Choose where this money came from or went. Account balances update from transactions recorded after the account opening date."
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = if (isIncome && activeAccounts.isEmpty()) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 OutlinedTextField(
@@ -525,18 +639,44 @@ fun TransactionEntryScreen(
                     ) { Text(dateLabel) }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Payment method", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { paymentMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(paymentMethod)
+                if (isIncome) {
+                    val destinationAccount = accounts.firstOrNull {
+                        it.id == selectedAccountId && !it.archived
                     }
-                    DropdownMenu(expanded = paymentMenuExpanded, onDismissRequest = { paymentMenuExpanded = false }) {
-                        paymentMethods.forEach { method ->
-                            DropdownMenuItem(text = { Text(method) }, onClick = {
-                                paymentMethod = method
-                                paymentMenuExpanded = false
-                            })
+                    val derivedPaymentMethod = when (destinationAccount?.type) {
+                        FinancialAccount.BANK -> "Bank"
+                        FinancialAccount.MPESA -> "M-Pesa"
+                        FinancialAccount.CASH -> "Cash"
+                        FinancialAccount.OTHER -> "Other"
+                        else -> null
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Payment method",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            derivedPaymentMethod ?: "Automatically set from the destination account",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (derivedPaymentMethod == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Payment method", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = { paymentMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(paymentMethod)
+                        }
+                        DropdownMenu(expanded = paymentMenuExpanded, onDismissRequest = { paymentMenuExpanded = false }) {
+                            paymentMethods.forEach { method ->
+                                DropdownMenuItem(text = { Text(method) }, onClick = {
+                                    paymentMethod = method
+                                    paymentMenuExpanded = false
+                                })
+                            }
                         }
                     }
                 }
@@ -554,13 +694,21 @@ fun TransactionEntryScreen(
                     parseMinorUnits(amount) ?: 0L,
                     category,
                     description,
-                    paymentMethod,
+                    if (isIncome) {
+                        when (accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.type) {
+                            FinancialAccount.BANK -> "Bank"
+                            FinancialAccount.MPESA -> "M-Pesa"
+                            FinancialAccount.CASH -> "Cash"
+                            FinancialAccount.OTHER -> "Other"
+                            else -> paymentMethod
+                        }
+                    } else paymentMethod,
                     dateEpochMillis,
                     selectedAllowanceId,
                     selectedAccountId
                 )
             },
-            enabled = !isSaving,
+            enabled = !isSaving && (!isIncome || (accounts.any { !it.archived } && selectedAccountId != null)),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) {
             if (isSaving) {
@@ -570,7 +718,7 @@ fun TransactionEntryScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_up_right else R.drawable.ic_lucide_arrow_down_right, null, tint = MaterialTheme.colorScheme.onPrimary); Text("Save " + if (isIncome) "income" else "expense")
+                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_up_right else R.drawable.ic_lucide_arrow_down_right, null, tint = MaterialTheme.colorScheme.onPrimary); Text(submitButtonLabel ?: ("Save " + if (isIncome) "income" else "expense"))
             }
         }
         Text("Your transaction is saved on this device and works offline.",

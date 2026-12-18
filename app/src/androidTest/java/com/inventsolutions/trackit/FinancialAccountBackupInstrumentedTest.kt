@@ -9,6 +9,8 @@ import com.inventsolutions.trackit.data.local.FinancialAccount
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
 import com.inventsolutions.trackit.data.local.MoneyTransaction
+import com.inventsolutions.trackit.data.local.MpesaImportReference
+import com.inventsolutions.trackit.data.local.PendingMpesaTransaction
 import com.inventsolutions.trackit.data.local.TrackItBackupManager
 import com.inventsolutions.trackit.data.local.TrackItDatabase
 import kotlinx.coroutines.channels.Channel
@@ -187,6 +189,102 @@ class FinancialAccountBackupInstrumentedTest {
             if (cursor.moveToFirst()) cursor.getLong(0) else null
         }
         assertEquals(accountId, restoredEntryAccount)
+    }
+
+    @Test
+    fun backupRestoresPendingMpesaItemsAndPermanentImportReferences() = runBlocking {
+        database.pendingMpesaTransactionDao().insertIfNew(
+            PendingMpesaTransaction(
+                reference = "QWERTY1234",
+                type = MoneyTransaction.EXPENSE,
+                amountMinor = 12_500L,
+                description = "Sent to Test",
+                counterparty = "Test",
+                dateEpochMillis = 100L,
+                receivedAtEpochMillis = 200L,
+                source = PendingMpesaTransaction.SOURCE_MPESA,
+                isAccountTransfer = true,
+                transferDestinationType = FinancialAccount.BANK
+            )
+        )
+        database.mpesaImportReferenceDao().insertIfNew(
+            MpesaImportReference(reference = "APPROVED123", recordedAtEpochMillis = 300L)
+        )
+
+        val backup = TrackItBackupManager.export(context, database)
+        database.openHelper.writableDatabase.execSQL("DELETE FROM pending_mpesa_transactions")
+        database.openHelper.writableDatabase.execSQL("DELETE FROM mpesa_import_references")
+
+        TrackItBackupManager.restore(context, database, backup)
+
+        val pending = database.pendingMpesaTransactionDao().findByReference("QWERTY1234")
+        assertEquals(true, pending?.isAccountTransfer)
+        assertEquals(FinancialAccount.BANK, pending?.transferDestinationType)
+        assertEquals(12_500L, pending?.amountMinor)
+
+        val importedReferenceCount = database.openHelper.readableDatabase.query(
+            "SELECT COUNT(*) FROM mpesa_import_references WHERE reference = ?",
+            arrayOf("APPROVED123")
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+        assertEquals(1, importedReferenceCount)
+    }
+
+    @Test
+    fun formatThreeBackupRemainsRestorableWithoutNewImportTables() = runBlocking {
+        val backupRoot = org.json.JSONObject(TrackItBackupManager.export(context, database))
+        backupRoot.put("formatVersion", 3)
+        backupRoot.getJSONObject("tables").remove("pending_mpesa_transactions")
+        backupRoot.getJSONObject("tables").remove("mpesa_import_references")
+
+        TrackItBackupManager.restore(context, database, backupRoot.toString())
+
+        assertEquals(0, database.pendingMpesaTransactionDao().observeAll().first().size)
+    }
+
+    @Test
+    fun restoreUpdatesProfileAndAppearanceAlongsideFinancialData() = runBlocking {
+        val profilePreferences = context.getSharedPreferences("trackit_personal_profile", Context.MODE_PRIVATE)
+        val appearancePreferences = context.getSharedPreferences("trackit_appearance", Context.MODE_PRIVATE)
+        profilePreferences.edit().putString("full_name", "Old Name").commit()
+        appearancePreferences.edit().putString("theme_mode", "light").commit()
+
+        val backupRoot = org.json.JSONObject(TrackItBackupManager.export(context, database))
+        backupRoot.getJSONObject("profile").put("full_name", "Restored Name")
+        backupRoot.getJSONObject("settings").getJSONObject("appearance").put("theme_mode", "dark")
+
+        TrackItBackupManager.restore(context, database, backupRoot.toString())
+
+        assertEquals("Restored Name", profilePreferences.getString("full_name", null))
+        assertEquals("dark", appearancePreferences.getString("theme_mode", null))
+    }
+
+    @Test
+    fun invalidAppearancePreferenceIsRejectedBeforeExistingDataChanges() = runBlocking {
+        val accountId = database.financialAccountDao().insert(
+            FinancialAccount(
+                name = "Cash",
+                type = FinancialAccount.CASH,
+                openingBalanceMinor = 25_000L,
+                openingDateEpochMillis = 1L
+            )
+        )
+        val backupRoot = org.json.JSONObject(TrackItBackupManager.export(context, database))
+        backupRoot.getJSONObject("settings").getJSONObject("appearance").put("theme_mode", "invalid")
+
+        try {
+            TrackItBackupManager.restore(context, database, backupRoot.toString())
+            throw AssertionError("Restore should reject an unsupported appearance setting.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: validation happens before the restore transaction starts.
+        }
+
+        val restoredAccount = database.openHelper.readableDatabase.query(
+            "SELECT id FROM financial_accounts WHERE id = ?",
+            arrayOf(accountId.toString())
+        ).use { cursor -> cursor.moveToFirst() }
+        assertEquals(true, restoredAccount)
     }
 
     @Test
