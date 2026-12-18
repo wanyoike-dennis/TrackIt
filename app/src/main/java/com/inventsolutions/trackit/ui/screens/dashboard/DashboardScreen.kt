@@ -570,7 +570,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     isSaving = uiState.isSaving,
                     errorMessage = uiState.errorMessage,
                     budgets = uiState.budgets,
-                    expenseCategories = uiState.expenseCategories,
                     transactions = uiState.transactions,
                     expenseCategories = uiState.expenseCategories,
                     allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
@@ -617,6 +616,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 BudgetScreen(
                     monthLabel = monthLabel,
                     budgets = uiState.budgets,
+                    expenseCategories = uiState.expenseCategories,
                     monthlyIncome = monthlyIncome,
                     monthlySavingsActual = monthlySavingsActual,
                     spendingByCategory = monthTransactions
