@@ -8,14 +8,20 @@ import java.io.ByteArrayOutputStream
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.background
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +34,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -431,6 +440,7 @@ fun ReportScreen(
     onDeleteRecurringTransaction: (Long) -> Unit
 ) {
     var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
+    var periodOffset by remember { mutableStateOf(0) }
     var categoryBreakdownMode by remember { mutableStateOf("MAIN") }
     val context = LocalContext.current
     val profilePreferences = remember { context.getSharedPreferences("trackit_personal_profile", android.content.Context.MODE_PRIVATE) }
@@ -454,7 +464,16 @@ fun ReportScreen(
         }
     }
     val nowMillis = System.currentTimeMillis()
-    val range = rangeFor(selectedPeriod, transactions, financialEntries, nowMillis)
+    val periodAnchorMillis = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        when (selectedPeriod) {
+            ReportPeriod.TODAY -> add(Calendar.DAY_OF_MONTH, periodOffset)
+            ReportPeriod.THIS_WEEK -> add(Calendar.WEEK_OF_YEAR, periodOffset)
+            ReportPeriod.THIS_MONTH -> add(Calendar.MONTH, periodOffset)
+            ReportPeriod.ALL_TIME -> Unit
+        }
+    }.timeInMillis
+    val range = rangeFor(selectedPeriod, transactions, financialEntries, periodAnchorMillis)
     val current = transactions.filter { it.dateEpochMillis >= range.start && it.dateEpochMillis < range.end }
     val previous = transactions.filter { it.dateEpochMillis >= range.previousStart && it.dateEpochMillis < range.previousEnd }
     val currentEntries = financialEntries.filter { it.createdAtEpochMillis >= range.start && it.createdAtEpochMillis < range.end }
@@ -555,24 +574,30 @@ fun ReportScreen(
     fun reportDateRangeLabel(startMillis: Long, endMillis: Long): String {
         val startDate = Date(startMillis)
         val endDate = Date(endMillis)
-        val sameMonth = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(startDate) ==
-            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(endDate)
-        val startText = SimpleDateFormat(if (sameMonth) "d" else "d MMM yyyy", Locale.getDefault()).format(startDate)
-        val endText = SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(endDate)
-        return "$startText to $endText"
+        val sameMonth = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(startDate) ==
+            SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(endDate)
+        val startDay = SimpleDateFormat("d", Locale.getDefault()).format(startDate)
+        val endDay = SimpleDateFormat("d", Locale.getDefault()).format(endDate)
+        return if (sameMonth) {
+            val monthYear = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(endDate)
+            if (startDay == endDay) "$startDay $monthYear" else "$startDay–$endDay $monthYear"
+        } else {
+            val startText = SimpleDateFormat("d MMM", Locale.getDefault()).format(startDate)
+            val endText = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(endDate)
+            "$startText – $endText"
+        }
     }
-    val dateLabel = when (selectedPeriod) {
-        ReportPeriod.TODAY -> SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date(nowMillis))
-        ReportPeriod.THIS_WEEK, ReportPeriod.THIS_MONTH ->
-            reportDateRangeLabel(range.start, nowMillis)
-        ReportPeriod.ALL_TIME -> if (transactions.isEmpty() && financialEntries.isEmpty()) "No activity yet" else
-            reportDateRangeLabel(
-                minOf(
-                    transactions.minOfOrNull { it.dateEpochMillis } ?: Long.MAX_VALUE,
-                    financialEntries.minOfOrNull { it.createdAtEpochMillis } ?: Long.MAX_VALUE
-                ).takeIf { it != Long.MAX_VALUE } ?: nowMillis,
-                nowMillis
-            )
+    val dateLabel = if (selectedPeriod == ReportPeriod.ALL_TIME &&
+        transactions.isEmpty() && financialEntries.isEmpty()) {
+        "No activity yet"
+    } else {
+        val displayStart = if (selectedPeriod == ReportPeriod.ALL_TIME) {
+            minOf(
+                transactions.minOfOrNull { it.dateEpochMillis } ?: Long.MAX_VALUE,
+                financialEntries.minOfOrNull { it.createdAtEpochMillis } ?: Long.MAX_VALUE
+            ).takeIf { it != Long.MAX_VALUE } ?: range.start
+        } else range.start
+        reportDateRangeLabel(displayStart, (range.end - 1L).coerceAtLeast(displayStart))
     }
     val pdfFileName = "TrackIt_Report_" + dateLabel.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_') + ".pdf"
 
@@ -602,21 +627,67 @@ fun ReportScreen(
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("REPORTING PERIOD", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(ReportPeriod.TODAY, ReportPeriod.THIS_WEEK, ReportPeriod.THIS_MONTH, ReportPeriod.ALL_TIME).forEach { period ->
-                            FilterChip(modifier = Modifier.weight(1f), selected = selectedPeriod == period,
-                                onClick = { selectedPeriod = period }, label = { Text(when(period) {
-                                    ReportPeriod.TODAY -> "Day"; ReportPeriod.THIS_WEEK -> "Week"
-                                    ReportPeriod.THIS_MONTH -> "Month"; ReportPeriod.ALL_TIME -> "All"
-                                }) })
-                        }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth().height(36.dp)
+                ) {
+                    val periods = listOf(
+                        ReportPeriod.TODAY, ReportPeriod.THIS_WEEK,
+                        ReportPeriod.THIS_MONTH, ReportPeriod.ALL_TIME
+                    )
+                    periods.forEachIndexed { index, period ->
+                        SegmentedButton(
+                            selected = selectedPeriod == period,
+                            onClick = {
+                                selectedPeriod = period
+                                periodOffset = 0
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = periods.size),
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent),
+                            label = {
+                                Text(when (period) {
+                                    ReportPeriod.TODAY -> "Day"
+                                    ReportPeriod.THIS_WEEK -> "Week"
+                                    ReportPeriod.THIS_MONTH -> "Month"
+                                    ReportPeriod.ALL_TIME -> "All"
+                                })
+                            }
+                        )
                     }
-                    Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "‹",
+                        modifier = Modifier.clickable(enabled = selectedPeriod != ReportPeriod.ALL_TIME) {
+                            periodOffset--
+                        }.padding(horizontal = 14.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (selectedPeriod == ReportPeriod.ALL_TIME)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        dateLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "›",
+                        modifier = Modifier.clickable(
+                            enabled = selectedPeriod != ReportPeriod.ALL_TIME && periodOffset < 0
+                        ) {
+                            periodOffset = (periodOffset + 1).coerceAtMost(0)
+                        }.padding(horizontal = 14.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (selectedPeriod == ReportPeriod.ALL_TIME || periodOffset == 0)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -957,33 +1028,132 @@ private fun ReportMonthlyBarChart(
     expenseColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
-    val labels = months.map { it.first }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
-            val maxValue = months.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
-            val bottom = size.height - 4.dp.toPx()
-            val slot = size.width / months.size.coerceAtLeast(1)
-            val barWidth = (slot * 0.25f).coerceAtMost(18.dp.toPx())
-            months.forEachIndexed { index, month ->
-                val center = slot * (index + 0.5f)
-                val incomeHeight = bottom * (month.second.toFloat() / maxValue.toFloat())
-                val expenseHeight = bottom * (month.third.toFloat() / maxValue.toFloat())
-                drawRoundRect(incomeColor, Offset(center - barWidth - 2.dp.toPx(), bottom - incomeHeight),
-                    Size(barWidth, incomeHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-                drawRoundRect(expenseColor, Offset(center + 2.dp.toPx(), bottom - expenseHeight),
-                    Size(barWidth, expenseHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+    var inspectedMonth by remember(months) { mutableStateOf<Int?>(null) }
+    val axisStep = 1_000_000L // KSh 10,000 in minor currency units.
+    val largestValue = months.maxOfOrNull { maxOf(it.second, it.third) } ?: 0L
+    val axisMaximum = maxOf(axisStep * 2L, ((largestValue + axisStep - 1L) / axisStep) * axisStep)
+    val tickCount = (axisMaximum / axisStep).toInt()
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.width(48.dp).height(164.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End
+            ) {
+                (tickCount downTo 0).forEach { tick ->
+                    val label = if (tick == 0) "0" else "${tick * 10}k"
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = labelColor,
+                        maxLines = 1
+                    )
+                }
+            }
+            Canvas(
+                Modifier.weight(1f).height(164.dp).pointerInput(months) {
+                    detectTapGestures { tap ->
+                        val slotWidth = size.width / months.size.coerceAtLeast(1)
+                        inspectedMonth = (tap.x / slotWidth).toInt().coerceIn(0, months.lastIndex)
+                    }
+                }
+            ) {
+                val bottom = size.height - 2.dp.toPx()
+                val top = 2.dp.toPx()
+                val plotHeight = bottom - top
+                val slot = size.width / months.size.coerceAtLeast(1)
+                val barWidth = (slot * 0.25f).coerceAtMost(18.dp.toPx())
+                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                (0..tickCount).forEach { tick ->
+                    val y = bottom - plotHeight * (tick.toFloat() / tickCount.coerceAtLeast(1))
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = if (tick == 0) 1.2.dp.toPx() else 0.7.dp.toPx(),
+                        pathEffect = if (tick == 0) null else dash
+                    )
+                }
+                months.forEachIndexed { index, month ->
+                    val center = slot * (index + 0.5f)
+                    val incomeHeight = plotHeight * (month.second.toFloat() / axisMaximum.toFloat())
+                    val expenseHeight = plotHeight * (month.third.toFloat() / axisMaximum.toFloat())
+                    if (month.second > 0L) {
+                        drawRoundRect(
+                            incomeColor,
+                            Offset(center - barWidth - 2.dp.toPx(), bottom - incomeHeight),
+                            Size(barWidth, incomeHeight),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                        )
+                    } else {
+                        drawCircle(incomeColor.copy(alpha = 0.8f), 2.2.dp.toPx(),
+                            Offset(center - barWidth / 2f - 2.dp.toPx(), bottom - 1.dp.toPx()))
+                    }
+                    if (month.third > 0L) {
+                        drawRoundRect(
+                            expenseColor,
+                            Offset(center + 2.dp.toPx(), bottom - expenseHeight),
+                            Size(barWidth, expenseHeight),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                        )
+                    } else {
+                        drawCircle(expenseColor.copy(alpha = 0.8f), 2.2.dp.toPx(),
+                            Offset(center + barWidth / 2f + 2.dp.toPx(), bottom - 1.dp.toPx()))
+                    }
+                    if (inspectedMonth == index) {
+                        drawLine(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            Offset(center, top),
+                            Offset(center, bottom),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            labels.forEach { label ->
-                Text(label, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        Row(Modifier.fillMaxWidth().padding(start = 56.dp)) {
+            months.forEach { month ->
+                Text(
+                    month.first,
+                    Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = labelColor
+                )
+            }
+        }
+        inspectedMonth?.let { index ->
+            val month = months[index]
+            Column(
+                Modifier.fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(month.first, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ReportChartLegend("Income", incomeColor)
+                    Text(reportKes(month.second), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ReportChartLegend("Expenses", expenseColor)
+                    Text(reportKes(month.third), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
 }
-
 @Composable
 private fun ReportProgressRing(
     progress: Float,
