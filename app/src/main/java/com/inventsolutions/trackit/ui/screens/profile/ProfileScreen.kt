@@ -47,6 +47,11 @@ fun ProfileScreen(
     onModeSelected: (String) -> Unit,
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
+    autoBackupFolder: String?,
+    autoBackupEnabled: Boolean,
+    autoBackupStatus: String,
+    onChooseAutoBackupFolder: () -> Unit,
+    onAutoBackupEnabledChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
     accounts: List<FinancialAccount>,
     recurringTransactions: List<RecurringTransaction>,
@@ -232,6 +237,11 @@ fun ProfileScreen(
                     onBack = { expandedSection = null },
                     onExportBackup = onExportBackup,
                     onRestoreBackup = onRestoreBackup,
+                    autoBackupFolder = autoBackupFolder,
+                    autoBackupEnabled = autoBackupEnabled,
+                    autoBackupStatus = autoBackupStatus,
+                    onChooseAutoBackupFolder = onChooseAutoBackupFolder,
+                    onAutoBackupEnabledChanged = onAutoBackupEnabledChanged,
                     embedded = true
                 )
             }
