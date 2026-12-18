@@ -125,10 +125,20 @@ object TrackItBackupManager {
             validatePreferences(appearance, appearanceKeys, mapOf("theme_mode" to setOf("system", "light", "dark")))
         }
 
+        val shouldRestorePreferences = formatVersion >= 2
+        val previousProfile = if (shouldRestorePreferences) {
+            readPreferences(context, PROFILE_PREFS, profileKeys)
+        } else null
+        val previousAppearance = if (shouldRestorePreferences) {
+            readPreferences(context, APPEARANCE_PREFS, appearanceKeys)
+        } else null
+
         val sqlDb = database.openHelper.writableDatabase
         var restoredRows = 0
-        sqlDb.beginTransaction()
+        var preferencesUpdateAttempted = false
         try {
+            sqlDb.beginTransaction()
+            try {
             listOf(
                 "account_reconciliations", "account_transfers", "financial_record_entries", "recurring_transactions",
                 "transactions", "financial_records", "monthly_budgets",
@@ -174,26 +184,41 @@ object TrackItBackupManager {
                     restoredRows++
                 }
             }
-            sqlDb.setTransactionSuccessful()
-        } finally {
-            sqlDb.endTransaction()
+                // SharedPreferences and SQLite cannot participate in one native transaction.
+                // Apply preferences before committing SQLite, then compensate with the
+                // captured values if either preference write or the DB commit fails.
+                if (shouldRestorePreferences) {
+                    preferencesUpdateAttempted = true
+                    require(writePreferences(context, PROFILE_PREFS, profileKeys, root.getJSONObject("profile"))) {
+                        "Profile information could not be saved."
+                    }
+                    val appearance = root.getJSONObject("settings").getJSONObject("appearance")
+                    require(writePreferences(context, APPEARANCE_PREFS, appearanceKeys, appearance)) {
+                        "App appearance settings could not be saved."
+                    }
+                }
+                sqlDb.setTransactionSuccessful()
+            } finally {
+                sqlDb.endTransaction()
+            }
+        } catch (failure: Throwable) {
+            if (preferencesUpdateAttempted) {
+                val preferencesRolledBack = runCatching {
+                    writePreferences(context, PROFILE_PREFS, profileKeys, previousProfile!!) &&
+                        writePreferences(context, APPEARANCE_PREFS, appearanceKeys, previousAppearance!!)
+                }.getOrDefault(false)
+                if (!preferencesRolledBack) {
+                    failure.addSuppressed(
+                        IllegalStateException("The financial database restore was rolled back, but previous app preferences could not be fully recovered.")
+                    )
+                }
+            }
+            throw failure
         }
 
         // The restore uses direct SQLite writes instead of Room DAOs. Explicitly
-        // refresh Room observers so active screens receive the restored data now.
+        // refresh Room observers only after both stores have been updated.
         database.invalidationTracker.refreshAsync()
-
-        // Version 1 backups did not contain profile or app preferences.
-        // Keep the current values when importing those older files.
-        if (formatVersion >= 2) {
-            require(writePreferences(context, PROFILE_PREFS, profileKeys, root.getJSONObject("profile"))) {
-                "Financial records were restored, but profile information could not be saved."
-            }
-            val appearance = root.getJSONObject("settings").getJSONObject("appearance")
-            require(writePreferences(context, APPEARANCE_PREFS, appearanceKeys, appearance)) {
-                "Financial records were restored, but app appearance settings could not be saved."
-            }
-        }
         return restoredRows
     }
 
