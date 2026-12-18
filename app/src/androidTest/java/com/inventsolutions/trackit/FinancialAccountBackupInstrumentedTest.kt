@@ -244,6 +244,50 @@ class FinancialAccountBackupInstrumentedTest {
     }
 
     @Test
+    fun restoreUpdatesProfileAndAppearanceAlongsideFinancialData() = runBlocking {
+        val profilePreferences = context.getSharedPreferences("trackit_personal_profile", Context.MODE_PRIVATE)
+        val appearancePreferences = context.getSharedPreferences("trackit_appearance", Context.MODE_PRIVATE)
+        profilePreferences.edit().putString("full_name", "Old Name").commit()
+        appearancePreferences.edit().putString("theme_mode", "light").commit()
+
+        val backupRoot = org.json.JSONObject(TrackItBackupManager.export(context, database))
+        backupRoot.getJSONObject("profile").put("full_name", "Restored Name")
+        backupRoot.getJSONObject("settings").getJSONObject("appearance").put("theme_mode", "dark")
+
+        TrackItBackupManager.restore(context, database, backupRoot.toString())
+
+        assertEquals("Restored Name", profilePreferences.getString("full_name", null))
+        assertEquals("dark", appearancePreferences.getString("theme_mode", null))
+    }
+
+    @Test
+    fun invalidAppearancePreferenceIsRejectedBeforeExistingDataChanges() = runBlocking {
+        val accountId = database.financialAccountDao().insert(
+            FinancialAccount(
+                name = "Cash",
+                type = FinancialAccount.CASH,
+                openingBalanceMinor = 25_000L,
+                openingDateEpochMillis = 1L
+            )
+        )
+        val backupRoot = org.json.JSONObject(TrackItBackupManager.export(context, database))
+        backupRoot.getJSONObject("settings").getJSONObject("appearance").put("theme_mode", "invalid")
+
+        try {
+            TrackItBackupManager.restore(context, database, backupRoot.toString())
+            throw AssertionError("Restore should reject an unsupported appearance setting.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: validation happens before the restore transaction starts.
+        }
+
+        val restoredAccount = database.openHelper.readableDatabase.query(
+            "SELECT id FROM financial_accounts WHERE id = ?",
+            arrayOf(accountId.toString())
+        ).use { cursor -> cursor.moveToFirst() }
+        assertEquals(true, restoredAccount)
+    }
+
+    @Test
     fun restoreRejectsWrongAppWithoutDeletingExistingAccounts() = runBlocking {
         val accountId = database.financialAccountDao().insert(
             FinancialAccount(
