@@ -235,18 +235,20 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             try {
-                if (type == MoneyTransaction.EXPENSE) categoryRepository.ensureCategory(category.trim())
+                val normalizedCategory = category.trim()
+                val categoryId = categoryRepository.ensureCategory(normalizedCategory, type)
                 recurringTransactionDao.insert(
                     RecurringTransaction(
                         title = title.trim(),
                         type = type,
                         amountMinor = amountMinor,
-                        category = category.trim(),
+                        category = normalizedCategory,
                         description = description.trim(),
                         paymentMethod = paymentMethod.trim(),
                         frequency = frequency,
                         nextRunEpochMillis = firstRunEpochMillis,
-                        accountId = accountId
+                        accountId = accountId,
+                        categoryId = categoryId
                     )
                 )
                 processDueRecurringTransactions()
@@ -333,7 +335,8 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                             description = listOf(item.title, item.description).filter { it.isNotBlank() }.joinToString(" — "),
                             paymentMethod = item.paymentMethod,
                             dateEpochMillis = occurrenceDate,
-                            accountId = item.accountId
+                            accountId = item.accountId,
+                            categoryId = item.categoryId
                         )
                     )
                     recurringTransactionDao.update(current.copy(nextRunEpochMillis = nextRun))
