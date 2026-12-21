@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -158,9 +159,14 @@ private fun AccountListCard(
     showDivider: Boolean = true
 ) {
     val muted = account.archived || balance == 0L
-    val displayName = account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
-        word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) }
-    }.replace("M-pesa", "M-Pesa")
+    val displayName = account.name.trim().split(Regex("\\\\s+")).joinToString(" ") { word ->
+        when (word.lowercase()) {
+            "m-pesa", "mpesa" -> "M-Pesa"
+            "i&m" -> "I&M"
+            "kcb" -> "KCB"
+            else -> word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
