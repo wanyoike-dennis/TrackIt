@@ -288,7 +288,7 @@ fun TransactionEntryScreen(
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     screenTitle ?: if (isIncome) "Add income" else "Add expense",
@@ -296,14 +296,19 @@ fun TransactionEntryScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    screenSubtitle ?: if (isIncome) "Record money you received." else "Record money you spent.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (!screenSubtitle.isNullOrBlank()) {
+                    Text(screenSubtitle, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            OutlinedButton(onClick = onBack) { Text("Cancel") }
+            Surface(
+                modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onBack),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Text("×", modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp)).padding(4.dp),
@@ -397,12 +402,44 @@ fun TransactionEntryScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Budget category", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(
-                            onClick = { categoryMenuExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .clickable { categoryMenuExpanded = true },
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text(selectedCategoryLabel.ifBlank { "Choose a category" }, modifier = Modifier.weight(1f))
-                            Text("⌄")
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(selectedCategoryLabel.ifBlank { "Choose a category" },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (category.isBlank()) FontWeight.Normal else FontWeight.SemiBold)
+                                    if (category.isBlank()) Text("Category", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (rootCategories.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                rootCategories.take(4).forEach { quickCategory ->
+                                    val quickSelected = category.equals(quickCategory.name, true)
+                                    Surface(
+                                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                            category = quickCategory.name
+                                            if (errorMessage != null) onClearError()
+                                        },
+                                        color = if (quickSelected) MaterialTheme.colorScheme.secondaryContainer
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(quickCategory.name, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (quickSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1)
+                                    }
+                                }
+                            }
                         }
                         if (categoryMenuExpanded) {
                             AlertDialog(
@@ -563,17 +600,16 @@ fun TransactionEntryScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { allowanceExpanded = !allowanceExpanded },
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Link allowance", fontWeight = FontWeight.SemiBold)
-                                    val selectedAllowance = allowances.firstOrNull { it.id == selectedAllowanceId }
-                                    Text(selectedAllowance?.let { "${it.title} · ${formatKes((it.targetMinor - it.currentMinor).coerceAtLeast(0L))} left" } ?: "Optional · not linked",
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(if (allowanceExpanded) "⌃" else "⌄")
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val selectedAllowance = allowances.firstOrNull { it.id == selectedAllowanceId }
+                                Text("＋", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.padding(horizontal = 3.dp))
+                                Text(selectedAllowance?.title ?: "Link allowance", modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.Medium)
+                                Text(if (allowanceExpanded) "⌃" else "⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (allowanceExpanded) {
@@ -594,21 +630,22 @@ fun TransactionEntryScreen(
                     val selectedAccount = activeAccounts.firstOrNull { it.id == selectedAccountId }
                     val selectedBalance = selectedAccount?.let { accountBalancesMinor[it.id] ?: it.openingBalanceMinor } ?: 0L
                     Text(if (isIncome) "Received in" else "Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(
-                        onClick = { accountMenuExpanded = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = activeAccounts.isNotEmpty(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = activeAccounts.isNotEmpty()) { accountMenuExpanded = true },
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                            Text(selectedAccount?.name ?: if (isIncome) "Choose destination wallet" else "Choose wallet (optional)")
-                            Text(if (selectedAccount != null) "Balance · ${formatKes(selectedBalance)}" else "No wallet selected",
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(selectedAccount?.name ?: if (isIncome) "Choose destination wallet" else "Choose wallet (optional)",
+                                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text(if (selectedAccount != null) formatKes(selectedBalance) else "No wallet selected",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("⌄")
                     }
                     DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
                         if (!isIncome) DropdownMenuItem(text = { Text("Don't assign a wallet") }, onClick = {
@@ -655,33 +692,36 @@ fun TransactionEntryScreen(
                     )
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Date", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(
-                        onClick = {
-                            val calendar = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
-                            DatePickerDialog(
-                                context,
-                                { _, year, month, day ->
-                                    val chosen = Calendar.getInstance().apply {
-                                        set(Calendar.YEAR, year)
-                                        set(Calendar.MONTH, month)
-                                        set(Calendar.DAY_OF_MONTH, day)
-                                        set(Calendar.HOUR_OF_DAY, 12)
-                                        set(Calendar.MINUTE, 0)
-                                        set(Calendar.SECOND, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }
-                                    dateEpochMillis = chosen.timeInMillis
-                                },
-                                calendar.get(Calendar.YEAR),
-                                calendar.get(Calendar.MONTH),
-                                calendar.get(Calendar.DAY_OF_MONTH)
-                            ).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(dateLabel) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                        val calendar = Calendar.getInstance().apply { timeInMillis = dateEpochMillis }
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                val chosen = Calendar.getInstance().apply {
+                                    set(Calendar.YEAR, year)
+                                    set(Calendar.MONTH, month)
+                                    set(Calendar.DAY_OF_MONTH, day)
+                                    set(Calendar.HOUR_OF_DAY, 12)
+                                    set(Calendar.MINUTE, 0)
+                                    set(Calendar.SECOND, 0)
+                                    set(Calendar.MILLISECOND, 0)
+                                }
+                                dateEpochMillis = chosen.timeInMillis
+                            },
+                            calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Date", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(dateLabel, fontWeight = FontWeight.SemiBold)
+                        Text("  ›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
 
@@ -726,8 +766,5 @@ fun TransactionEntryScreen(
                 TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_down_left else R.drawable.ic_lucide_arrow_up_right, null, tint = Color.White); Text(submitButtonLabel ?: if (isIncome) "Save income" else "Add expense", color = Color.White)
             }
         }
-        Text("Your transaction is saved on this device and works offline.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
