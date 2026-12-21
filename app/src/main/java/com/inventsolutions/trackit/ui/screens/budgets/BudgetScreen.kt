@@ -2,6 +2,7 @@ package com.inventsolutions.trackit.ui.screens.budgets
 
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
+import com.inventsolutions.trackit.ui.components.CategoryIcon
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -255,17 +256,7 @@ fun BudgetScreen(
                                         }.padding(horizontal = 14.dp, vertical = 11.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            when {
-                                                item.name.contains("food", true) || item.name.contains("grocer", true) || item.name.contains("dining", true) -> "🍽"
-                                                item.name.contains("transport", true) || item.name.contains("travel", true) || item.name.contains("fare", true) -> "🚗"
-                                                item.name.contains("health", true) || item.name.contains("medical", true) -> "✚"
-                                                item.name.contains("home", true) || item.name.contains("rent", true) || item.name.contains("utilit", true) -> "⌂"
-                                                item.name.contains("data", true) || item.name.contains("airtime", true) || item.name.contains("internet", true) -> "⌁"
-                                                else -> "◈"
-                                            },
-                                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary
-                                        )
+                                        CategoryIcon(item.name, item.iconKey, size = 24.dp)
                                         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(normalizedTitle(item.name), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                             Text(
@@ -819,7 +810,8 @@ fun BudgetScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CategoryIcon(budget.category, size = 26.dp)
+                            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(budget.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     if (budget.budgetType == MonthlyBudget.RECURRING) "Daily allowance" else "Monthly envelope",
