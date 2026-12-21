@@ -422,83 +422,20 @@ fun TransactionEntryScreen(
                             }
                         }
                         if (categoryMenuExpanded) {
-                            AlertDialog(
-                                onDismissRequest = { categoryMenuExpanded = false; categorySearch = "" },
-                                title = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("Choose income category", fontWeight = FontWeight.Bold)
-                                        Text("Select one of your saved income categories or subcategories.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        OutlinedTextField(
-                                            value = categorySearch, onValueChange = { categorySearch = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            placeholder = { Text("Search income categories") },
-                                            singleLine = true
-                                        )
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                                                .verticalScroll(rememberScrollState()),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            val search = categorySearch.trim()
-                                            val matchingRoots = rootCategories.filter { parent ->
-                                                val children = selectableCategories.filter { it.parentCategoryId == parent.id }
-                                                parent.name.contains(search, true) || children.any { it.name.contains(search, true) }
-                                            }
-                                            matchingRoots.forEach { parent ->
-                                                val children = selectableCategories
-                                                    .filter { it.parentCategoryId == parent.id }
-                                                    .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
-                                                    .sortedBy { it.name.lowercase(Locale.ROOT) }
-                                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                    Text(parent.name.uppercase(Locale.ROOT),
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        fontWeight = FontWeight.Bold)
-                                                    (if (children.isEmpty()) listOf(parent) else children).forEach { option ->
-                                                        Surface(
-                                                            modifier = Modifier.fillMaxWidth().clickable {
-                                                                category = option.name
-                                                                categoryMenuExpanded = false
-                                                                categorySearch = ""
-                                                                if (errorMessage != null) onClearError()
-                                                            },
-                                                            shape = RoundedCornerShape(12.dp),
-                                                            color = if (category.equals(option.name, true))
-                                                                MaterialTheme.colorScheme.secondaryContainer
-                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                                        ) {
-                                                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-                                                                verticalAlignment = Alignment.CenterVertically) {
-                                                                if (children.isNotEmpty()) Text("↳", color = MaterialTheme.colorScheme.primary)
-                                                                Text(option.name, Modifier.weight(1f),
-                                                                    fontWeight = FontWeight.SemiBold)
-                                                                if (category.equals(option.name, true)) {
-                                                                    Text("✓", color = MaterialTheme.colorScheme.primary)
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            if (matchingRoots.isEmpty()) {
-                                                Text("No matching income categories.",
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                    }
-                                },
-                                confirmButton = {},
-                                dismissButton = {
-                                    OutlinedButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) {
-                                        Text("Close")
-                                    }
-                                }
+                            CategoryPickerBottomSheet(
+                                title = "Choose income category",
+                                subtitle = "Select one of your saved income categories or subcategories.",
+                                searchPlaceholder = "Search income categories",
+                                categories = selectableCategories,
+                                rootCategories = rootCategories,
+                                search = categorySearch,
+                                onSearchChange = { categorySearch = it },
+                                selectedCategory = category,
+                                budgets = emptyList(),
+                                showCreateAction = false,
+                                onDismiss = { categoryMenuExpanded = false; categorySearch = "" },
+                                onSelect = { category = it; categoryMenuExpanded = false; categorySearch = ""; if (errorMessage != null) onClearError() },
+                                onCreate = {}
                             )
                         }
                     }
@@ -546,107 +483,28 @@ fun TransactionEntryScreen(
                             }
                         }
                         if (categoryMenuExpanded) {
-                            AlertDialog(
-                            onDismissRequest = { categoryMenuExpanded = false; categorySearch = "" },
-                            title = {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Choose expense subgroup", fontWeight = FontWeight.Bold)
-                                    Text("Choose the specific type of expense under its main category.", style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OutlinedTextField(
-                                        value = categorySearch, onValueChange = { categorySearch = it },
-                                        modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search categories and subgroups") },
-                                        singleLine = true,
-                                        leadingIcon = { TrackItIcon(R.drawable.ic_lucide_search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                    )
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        val search = categorySearch.trim()
-                                        val matchingRoots = rootCategories.filter { parent ->
-                                            val children = selectableCategories.filter { it.parentCategoryId == parent.id }
-                                            parent.name.contains(search, true) || children.any { it.name.contains(search, true) }
-                                        }
-                                        matchingRoots.forEach { parent ->
-                                            val children = selectableCategories
-                                                .filter { it.parentCategoryId == parent.id }
-                                                .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
-                                                .sortedBy { it.name.lowercase(Locale.ROOT) }
-                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Text(
-                                                    parent.name.uppercase(Locale.ROOT),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                val options = if (children.isEmpty()) listOf(parent) else children
-                                                options.forEach { option ->
-                                                    val name = option.name
-                                                    val budget = budgets
-                                                        .filter { it.category.trim().equals(name.trim(), true) }
-                                                        .maxByOrNull { it.createdAtEpochMillis }
-                                                    val isSelected = category.equals(name, true)
-                                                    Surface(
-                                                        modifier = Modifier.fillMaxWidth().clickable {
-                                                            category = name
-                                                            categoryMenuExpanded = false
-                                                            categorySearch = ""
-                                                            if (errorMessage != null) onClearError()
-                                                        },
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            if (children.isNotEmpty()) {
-                                                                Text("↳", color = MaterialTheme.colorScheme.primary)
-                                                                Spacer(Modifier.padding(horizontal = 4.dp))
-                                                            }
-                                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                                                Text(
-                                                                    budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: "No budget set",
-                                                                    style = MaterialTheme.typography.bodySmall,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                                                )
-                                                            }
-                                                            if (isSelected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if (matchingRoots.isEmpty()) {
-                                            Text("No matching categories or subgroups.", modifier = Modifier.padding(vertical = 18.dp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                                        }
-                                    }
-                                }
-                            },
-                            confirmButton = {
-                                OutlinedButton(onClick = {
+                            CategoryPickerBottomSheet(
+                                title = "Choose expense subgroup",
+                                subtitle = "Choose the specific type of expense under its main category.",
+                                searchPlaceholder = "Search categories and subgroups",
+                                categories = selectableCategories,
+                                rootCategories = rootCategories,
+                                search = categorySearch,
+                                onSearchChange = { categorySearch = it },
+                                selectedCategory = category,
+                                budgets = budgets,
+                                showCreateAction = true,
+                                onDismiss = { categoryMenuExpanded = false; categorySearch = "" },
+                                onSelect = { category = it; categoryMenuExpanded = false; categorySearch = ""; if (errorMessage != null) onClearError() },
+                                onCreate = {
                                     categoryMenuExpanded = false
                                     categorySearch = ""
-                                    newCategoryName = ""
+                                    newCategoryName = it
                                     newBudgetAmount = ""
                                     createBudgetNow = false
                                     categoryDialogError = null
                                     createCategoryDialog = true
-                                }) { Text("+ Create category") }
-                            },
-                            dismissButton = {
-                                OutlinedButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) { Text("Cancel") }
-                            }
+                                }
                             )
                         }
                         if (selectedBudget != null) {
@@ -868,6 +726,97 @@ fun TransactionEntryScreen(
                 )
             } else {
                 TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_down_left else R.drawable.ic_lucide_arrow_up_right, null, tint = Color.White); Text(submitButtonLabel ?: if (isIncome) "Save income" else "Add expense", color = Color.White)
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryPickerBottomSheet(
+    title: String, subtitle: String, searchPlaceholder: String,
+    categories: List<ExpenseCategory>, rootCategories: List<ExpenseCategory>,
+    search: String, onSearchChange: (String) -> Unit, selectedCategory: String,
+    budgets: List<MonthlyBudget>, showCreateAction: Boolean,
+    onDismiss: () -> Unit, onSelect: (String) -> Unit, onCreate: (String) -> Unit
+) {
+    val matchingRoots = rootCategories.filter { parent ->
+        val children = categories.filter { it.parentCategoryId == parent.id }
+        parent.name.contains(search, true) || children.any { it.name.contains(search, true) }
+    }
+    val exactMatch = categories.any { it.name.equals(search.trim(), true) }
+    val normalizedTitle: (String) -> String = { value ->
+        value.trim().split(Regex("\\s+")).joinToString(" ") { word ->
+            word.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface, dragHandle = null) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                    Text("‹", style = MaterialTheme.typography.headlineMedium); Text("Back")
+                }
+                Spacer(Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDismiss) { Text("×", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(
+                value = search, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text(searchPlaceholder) }, leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleLarge) },
+                trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Text("×", color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                shape = RoundedCornerShape(16.dp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    unfocusedBorderColor = Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+            )
+            if (showCreateAction && search.isNotBlank() && !exactMatch) {
+                Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onCreate(search.trim()) },
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), shape = RoundedCornerShape(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("+", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                        Text("Create \"${normalizedTitle(search)}\"", Modifier.padding(start = 10.dp), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                matchingRoots.forEach { parent ->
+                    val children = categories.filter { it.parentCategoryId == parent.id }
+                        .filter { search.isBlank() || parent.name.contains(search, true) || it.name.contains(search, true) }
+                        .sortedBy { it.name.lowercase(Locale.ROOT) }
+                    val rows = if (children.isEmpty()) listOf(parent) else children
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)) {
+                        Column {
+                            rows.forEachIndexed { index, item ->
+                                val selected = item.name.equals(selectedCategory, true)
+                                val budget = budgets.filter { it.category.equals(item.name, true) }.maxByOrNull { it.createdAtEpochMillis }
+                                Row(Modifier.fillMaxWidth().clickable { onSelect(item.name) }.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(when {
+                                        item.name.contains("food", true) || item.name.contains("grocer", true) -> "🍽"
+                                        item.name.contains("transport", true) || item.name.contains("travel", true) -> "🚗"
+                                        item.name.contains("health", true) || item.name.contains("medical", true) -> "✚"
+                                        item.name.contains("home", true) || item.name.contains("rent", true) -> "⌂"
+                                        item.name.contains("data", true) || item.name.contains("airtime", true) -> "⌁"
+                                        else -> "◈"
+                                    }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(normalizedTitle(item.name), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                        Text(budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: normalizedTitle(parent.name),
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                                if (index < rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), thickness = 0.6.dp)
+                            }
+                        }
+                    }
+                }
+                if (matchingRoots.isEmpty()) Text("No matching categories found.", Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
