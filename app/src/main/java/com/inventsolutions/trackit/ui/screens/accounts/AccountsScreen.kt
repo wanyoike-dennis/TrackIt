@@ -1258,94 +1258,233 @@ fun AccountsScreen(
         var toExpanded by remember { mutableStateOf(false) }
         val parsedAmount = accountAmount(amount)
         val sourceBalance = balances[fromId] ?: 0L
-        val insufficientFunds = parsedAmount != null && parsedAmount > 0L && parsedAmount > sourceBalance
+        val destinationBalance = balances[toId] ?: 0L
+        val validAmount = parsedAmount != null && parsedAmount > 0L
+        val insufficientFunds = validAmount && parsedAmount!! > sourceBalance
+        val canTransfer = fromId != toId && validAmount && !insufficientFunds
+        val amountLabel = if (validAmount) accountKes(parsedAmount!!) else "KSh 0"
+        val afterSource = sourceBalance - (parsedAmount ?: 0L).coerceAtLeast(0L)
+        val afterDestination = destinationBalance + (parsedAmount ?: 0L).coerceAtLeast(0L)
+        val sourceAccount = active.firstOrNull { it.id == fromId }
+        val destinationAccount = active.firstOrNull { it.id == toId }
         ModalBottomSheet(
             onDismissRequest = { showTransfer = false },
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Transfer money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Move money between your own accounts.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("FROM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box {
-                    OutlinedButton(onClick = { fromExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(active.firstOrNull { it.id == fromId }?.name ?: "Select source")
-                            Text(accountKes(sourceBalance), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium)
-                        }
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Transfer money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Move money between your own accounts.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    DropdownMenu(fromExpanded, { fromExpanded = false }) {
-                        active.forEach { item ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text(item.name)
-                                        Text(accountKes(balances[item.id] ?: 0L),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelMedium)
+                    IconButton(onClick = { showTransfer = false }) {
+                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("FROM", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box {
+                            OutlinedButton(onClick = { fromExpanded = true }, modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    sourceAccount?.let { AccountTypeIcon(it.type, false) }
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                                        Text(sourceAccount?.name ?: "Select source", fontWeight = FontWeight.SemiBold)
+                                        Text(accountKes(sourceBalance), style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    Text("⌄", style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            DropdownMenu(fromExpanded, { fromExpanded = false }) {
+                                active.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                AccountTypeIcon(item.type, false)
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(item.name)
+                                                    Text(accountKes(balances[item.id] ?: 0L),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        },
+                                        onClick = { fromId = item.id; fromExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            OutlinedButton(
+                                onClick = {
+                                    val previousFrom = fromId
+                                    fromId = toId
+                                    toId = previousFrom
                                 },
-                                onClick = { fromId = item.id; fromExpanded = false }
-                            )
+                                shape = CircleShape,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 15.dp, vertical = 5.dp)
+                            ) {
+                                Text("↕  Swap", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        Text("TO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box {
+                            OutlinedButton(onClick = { toExpanded = true }, modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    destinationAccount?.let { AccountTypeIcon(it.type, false) }
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                                        Text(destinationAccount?.name ?: "Select destination", fontWeight = FontWeight.SemiBold)
+                                        Text(accountKes(destinationBalance), style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text("⌄", style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            DropdownMenu(toExpanded, { toExpanded = false }) {
+                                active.filter { it.id != fromId }.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                AccountTypeIcon(item.type, false)
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(item.name)
+                                                    Text(accountKes(balances[item.id] ?: 0L),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        },
+                                        onClick = { toId = item.id; toExpanded = false }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Text("TO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box {
-                    OutlinedButton(onClick = { toExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(active.firstOrNull { it.id == toId }?.name ?: "Select destination")
-                            Text(accountKes(balances[toId] ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    DropdownMenu(toExpanded, { toExpanded = false }) {
-                        active.filter { it.id != fromId }.forEach { item ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text(item.name)
-                                        Text(accountKes(balances[item.id] ?: 0L),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelMedium)
-                                    }
-                                },
-                                onClick = { toId = item.id; toExpanded = false }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("AMOUNT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("0.00") },
+                        leadingIcon = {
+                            Text("KSh", modifier = Modifier.padding(start = 12.dp),
+                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(500L, 1000L, 2000L).forEach { quickAmount ->
+                            AssistChip(
+                                onClick = { amount = quickAmount.toString() },
+                                label = { Text(NumberFormat.getNumberInstance(Locale.US).format(quickAmount)) }
                             )
                         }
+                        AssistChip(
+                            onClick = {
+                                amount = String.format(Locale.US, "%.2f", sourceBalance / 100.0)
+                            },
+                            label = { Text("Max") },
+                            enabled = sourceBalance > 0L
+                        )
                     }
                 }
-                OutlinedTextField(amount, { amount = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Amount (KSh)") }, singleLine = true)
+
                 if (insufficientFunds) {
                     Text(
-                        "Insufficient funds. " + (active.firstOrNull { it.id == fromId }?.name ?: "This account") +
+                        "Insufficient funds. " + (sourceAccount?.name ?: "This account") +
                             " has " + accountKes(sourceBalance) + " available.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Note (optional)") }, singleLine = true)
+
+                if (validAmount && !insufficientFunds && fromId != toId) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AFTER TRANSFER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(sourceAccount?.name ?: "From account", style = MaterialTheme.typography.bodySmall)
+                                Text(accountKes(afterSource), fontWeight = FontWeight.SemiBold)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(destinationAccount?.name ?: "To account", style = MaterialTheme.typography.bodySmall)
+                                Text(accountKes(afterDestination), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Add a note (optional)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    )
+                )
                 Text("Transfers don't count as income or expenses.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = { showTransfer = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                    Button(onClick = {
+
+                Button(
+                    onClick = {
                         val parsed = accountAmount(amount)
                         if (fromId != toId && parsed != null && parsed > 0L && parsed <= sourceBalance) {
                             onTransfer(fromId, toId, parsed, System.currentTimeMillis(), note)
                             showTransfer = false
                         }
-                    }, enabled = fromId != toId && parsedAmount?.let { it > 0L && it <= sourceBalance } == true,
-                        modifier = Modifier.weight(1f)) { Text("Transfer") }
+                    },
+                    enabled = canTransfer,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Text("Transfer " + amountLabel, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
