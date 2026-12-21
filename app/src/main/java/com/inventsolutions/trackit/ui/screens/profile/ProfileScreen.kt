@@ -75,10 +75,8 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     val smsPermissionGranted = context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    val smsImportEnabled = remember(context) {
-        context.getSharedPreferences(MpesaSmsReceiver.PREFS, Context.MODE_PRIVATE)
-            .getBoolean(MpesaSmsReceiver.KEY_ENABLED, false)
-    }
+    val smsImportEnabled = context.getSharedPreferences(MpesaSmsReceiver.PREFS, Context.MODE_PRIVATE)
+        .getBoolean(MpesaSmsReceiver.KEY_ENABLED, false)
     val preferences = remember { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
     var fullName by remember { mutableStateOf(preferences.getString("full_name", "").orEmpty()) }
     var email by remember { mutableStateOf(preferences.getString("email", "").orEmpty()) }
