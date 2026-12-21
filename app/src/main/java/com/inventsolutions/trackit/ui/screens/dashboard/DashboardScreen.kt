@@ -869,7 +869,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     onClearError = viewModel::clearError,
                     onBack = { selectedTab = "Home"; viewModel.clearError() },
                     openTransferOnStart = openTransferOnAccounts,
-                    onTransferPromptConsumed = { openTransferOnAccounts = false }
+                    onTransferPromptConsumed = { openTransferOnAccounts = false },
+                    onLogEntry = { showLogOptions = true }
                 )
             } else if (selectedTab == "Money") {
                 FinancialPlansScreen(
