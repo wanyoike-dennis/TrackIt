@@ -256,8 +256,7 @@ fun AccountsScreen(
     val archived = accounts.filter { it.archived }
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)
-            .then(if (detailAccount != null) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +274,7 @@ fun AccountsScreen(
             }
         }
 
-        if (detailAccount == null) {
+        run {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -414,7 +413,12 @@ fun AccountsScreen(
                     }
                 }
             }
-        } else {
+        }
+
+        if (detailAccount != null) {
+            ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -706,6 +710,8 @@ fun AccountsScreen(
                     visibleActivity.forEach { item ->
                         AccountActivityCard(item.title, item.detail, item.time, item.amount, item.incoming, item.balanceAfter)
                     }
+                }
+            }
                 }
             }
         }
