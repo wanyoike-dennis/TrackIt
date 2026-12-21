@@ -2,6 +2,7 @@ package com.inventsolutions.trackit.ui.screens.transactions
 
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
+import com.inventsolutions.trackit.ui.components.categoryIconResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,18 +110,14 @@ private fun cleanActivityText(value: String): String = value
     .trim(' ', '-', ':', '·', ',', '|')
 
 private fun activityCategoryIcon(event: ActivityEvent): Int {
-    val category = event.transaction?.category.orEmpty().lowercase(Locale.ROOT)
-    return when {
-        event.kind == ActivityKind.TRANSFER -> R.drawable.ic_lucide_repeat
-        event.kind == ActivityKind.SAVINGS -> R.drawable.ic_lucide_piggy_bank
-        event.kind == ActivityKind.DEBT -> R.drawable.ic_lucide_landmark
-        event.kind == ActivityKind.INCOME -> R.drawable.ic_lucide_trending_up
-        category.contains("rent") || category.contains("home") || category.contains("house") -> R.drawable.ic_lucide_house
-        category.contains("bank") || category.contains("loan") || category.contains("debt") -> R.drawable.ic_lucide_landmark
-        category.contains("transport") || category.contains("fuel") || category.contains("travel") -> R.drawable.ic_lucide_activity
-        category.contains("saving") -> R.drawable.ic_lucide_piggy_bank
-        category.contains("transfer") -> R.drawable.ic_lucide_repeat
-        else -> R.drawable.ic_lucide_receipt
+    val category = event.transaction?.category.orEmpty()
+    return when (event.kind) {
+        ActivityKind.TRANSFER -> R.drawable.ic_lucide_repeat
+        ActivityKind.SAVINGS -> R.drawable.ic_lucide_piggy_bank
+        ActivityKind.DEBT -> R.drawable.ic_lucide_landmark
+        ActivityKind.INCOME, ActivityKind.EXPENSE -> categoryIconResource(category.ifBlank {
+            if (event.kind == ActivityKind.INCOME) "Income" else "Expense"
+        })
     }
 }
 
