@@ -131,6 +131,7 @@ fun TransactionEntryScreen(
     var categoryDialogError by remember { mutableStateOf<String?>(null) }
     var dateEpochMillis by remember(initialDateEpochMillis) { mutableStateOf(initialDateEpochMillis) }
     var allowanceExpanded by remember { mutableStateOf(false) }
+    var allowanceExpanded by remember { mutableStateOf(false) }
 
     val isIncome = type == MoneyTransaction.INCOME
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
@@ -549,95 +550,83 @@ fun TransactionEntryScreen(
                 }
 
                 if (!isIncome && allowances.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(
-                            "Allowance (optional)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedButton(
-                            onClick = { allowanceMenuExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { allowanceExpanded = !allowanceExpanded },
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            val selectedAllowance = allowances.firstOrNull { it.id == selectedAllowanceId }
-                            Text(
-                                selectedAllowance?.let { "${it.title} · ${formatKes((it.targetMinor - it.currentMinor).coerceAtLeast(0L))} left" } ?: "No allowance selected",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text("⌄")
-                        }
-                        DropdownMenu(
-                            expanded = allowanceMenuExpanded,
-                            onDismissRequest = { allowanceMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("No allowance — record expense only") },
-                                onClick = { selectedAllowanceId = null; allowanceMenuExpanded = false }
-                            )
-                            allowances.forEach { allowance ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(allowance.title)
-                                            Text(
-                                                "Remaining: ${formatKes((allowance.targetMinor - allowance.currentMinor).coerceAtLeast(0L))}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = { selectedAllowanceId = allowance.id; allowanceMenuExpanded = false }
-                                )
+                            Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Link allowance", fontWeight = FontWeight.SemiBold)
+                                    val selectedAllowance = allowances.firstOrNull { it.id == selectedAllowanceId }
+                                    Text(selectedAllowance?.let { "${it.title} · ${formatKes((it.targetMinor - it.currentMinor).coerceAtLeast(0L))} left" } ?: "Optional · not linked",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(if (allowanceExpanded) "⌃" else "⌄")
                             }
                         }
-                        Text(
-                            "The expense is recorded once. Selecting an allowance also reduces its remaining balance.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (allowanceExpanded) {
+                            DropdownMenu(expanded = true, onDismissRequest = { allowanceExpanded = false }) {
+                                DropdownMenuItem(text = { Text("No allowance") }, onClick = { selectedAllowanceId = null; allowanceExpanded = false })
+                                allowances.forEach { allowance ->
+                                    DropdownMenuItem(
+                                        text = { Text("${allowance.title} · ${formatKes((allowance.targetMinor - allowance.currentMinor).coerceAtLeast(0L))} left") },
+                                        onClick = { selectedAllowanceId = allowance.id; allowanceExpanded = false }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     val activeAccounts = accounts.filter { !it.archived }
-                    Text(
-                        if (isIncome) "Destination account *" else "Account (optional)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    val selectedAccount = activeAccounts.firstOrNull { it.id == selectedAccountId }
+                    val selectedBalance = selectedAccount?.let { accountBalancesMinor[it.id] ?: it.openingBalanceMinor } ?: 0L
+                    Text("Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     OutlinedButton(
                         onClick = { accountMenuExpanded = true },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = activeAccounts.isNotEmpty()
-                    ) {
-                        Text(
-                            activeAccounts.firstOrNull { it.id == selectedAccountId }?.name
-                                ?: if (isIncome) "Choose where this income was received" else "Not assigned to an account"
+                        enabled = activeAccounts.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         )
+                    ) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                            Text(selectedAccount?.name ?: if (isIncome) "Choose destination wallet" else "Choose wallet (optional)")
+                            Text(if (selectedAccount != null) "Balance · ${formatKes(selectedBalance)}" else "No wallet selected",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("⌄")
                     }
                     DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
-                        if (!isIncome) {
-                            DropdownMenuItem(text = { Text("Not assigned") }, onClick = {
-                                selectedAccountId = null
-                                accountMenuExpanded = false
-                            })
-                        }
-                        activeAccounts.forEach { account ->
-                            DropdownMenuItem(text = { Text(account.name) }, onClick = {
-                                selectedAccountId = account.id
-                                accountMenuExpanded = false
-                            })
+                        if (!isIncome) DropdownMenuItem(text = { Text("Don't assign a wallet") }, onClick = {
+                            selectedAccountId = null
+                            accountMenuExpanded = false
+                        })
+                        activeAccounts.sortedByDescending { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }.forEach { account ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(account.name)
+                                        Text(formatKes(accountBalancesMinor[account.id] ?: account.openingBalanceMinor),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                },
+                                onClick = {
+                                    selectedAccountId = account.id
+                                    paymentMethod = when (account.type) {
+                                        FinancialAccount.BANK -> "Bank"
+                                        FinancialAccount.MPESA, FinancialAccount.MOBILE_MONEY -> "M-Pesa"
+                                        FinancialAccount.CASH -> "Cash"
+                                        else -> "Other"
+                                    }
+                                    accountMenuExpanded = false
+                                }
+                            )
                         }
                     }
-                    Text(
-                        when {
-                            isIncome && activeAccounts.isEmpty() -> "Create an account in Accounts before recording income."
-                            isIncome -> "Select the account that received this income. This is required."
-                            else -> "Choose where this money came from or went. Account balances update from transactions recorded after the account opening date."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isIncome && activeAccounts.isEmpty()) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
                 OutlinedTextField(
@@ -678,47 +667,7 @@ fun TransactionEntryScreen(
                     ) { Text(dateLabel) }
                 }
 
-                if (isIncome) {
-                    val destinationAccount = accounts.firstOrNull {
-                        it.id == selectedAccountId && !it.archived
-                    }
-                    val derivedPaymentMethod = when (destinationAccount?.type) {
-                        FinancialAccount.BANK -> "Bank"
-                        FinancialAccount.MPESA -> "M-Pesa"
-                        FinancialAccount.CASH -> "Cash"
-                        FinancialAccount.OTHER -> "Other"
-                        else -> null
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "Payment method",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            derivedPaymentMethod ?: "Automatically set from the destination account",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (derivedPaymentMethod == null) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Payment method", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(onClick = { paymentMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(paymentMethod)
-                        }
-                        DropdownMenu(expanded = paymentMenuExpanded, onDismissRequest = { paymentMenuExpanded = false }) {
-                            paymentMethods.forEach { method ->
-                                DropdownMenuItem(text = { Text(method) }, onClick = {
-                                    paymentMethod = method
-                                    paymentMenuExpanded = false
-                                })
-                            }
-                        }
-                    }
-                }
+
             }
         }
 
