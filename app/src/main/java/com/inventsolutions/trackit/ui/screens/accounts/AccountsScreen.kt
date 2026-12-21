@@ -284,15 +284,12 @@ fun AccountsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (detailAccount == null) "Accounts" else detailAccount.name,
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (detailAccount == null) "See where your money is held." else "Account balance and recent activity.",
+                Text("Accounts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("See where your money is held.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
-            if (detailAccount == null) {
-                IconButton(onClick = { balancesVisible = !balancesVisible }) {
-                    AccountPrivacyGlyph(visible = balancesVisible)
-                }
+            IconButton(onClick = { balancesVisible = !balancesVisible }) {
+                AccountPrivacyGlyph(visible = balancesVisible)
             }
         }
 
