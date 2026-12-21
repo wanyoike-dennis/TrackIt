@@ -6,7 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clip
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
@@ -168,7 +171,8 @@ private fun AccountActivityCard(
     time: Long,
     amount: Long,
     incoming: Boolean,
-    balanceAfter: Long
+    balanceAfter: Long,
+    balancesVisible: Boolean = true
 ) {
     val transfer = title.startsWith("Transfer")
     val icon = when {
@@ -201,9 +205,9 @@ private fun AccountActivityCard(
                 Text(accountDate(time), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text((if (incoming) "+ " else "− ") + accountKes(amount), fontWeight = FontWeight.Bold,
+                Text(if (balancesVisible) (if (incoming) "+ " else "− ") + accountKes(amount) else "••••••", fontWeight = FontWeight.Bold,
                     color = movementColor, style = MaterialTheme.typography.bodyMedium)
-                Text("Balance " + accountKes(balanceAfter), style = MaterialTheme.typography.labelSmall,
+                Text(if (balancesVisible) "Balance " + accountKes(balanceAfter) else "Balance ••••••", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -423,9 +427,9 @@ fun AccountsScreen(
                             AccountListCard(
                                 account = account,
                                 balance = balances[account.id] ?: account.openingBalanceMinor,
-                                onClick = { selectedAccount = account },
-                                onEdit = { editingAccount = account },
-                                onArchive = { onArchive(account) }
+                                sharePercent = 0,
+                                balancesVisible = balancesVisible,
+                                onClick = { selectedAccount = account }
                             )
                         }
                     }
@@ -735,7 +739,7 @@ fun AccountsScreen(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     visibleActivity.forEach { item ->
-                        AccountActivityCard(item.title, item.detail, item.time, item.amount, item.incoming, item.balanceAfter)
+                        AccountActivityCard(item.title, item.detail, item.time, item.amount, item.incoming, item.balanceAfter, balancesVisible)
                     }
                 }
             }
