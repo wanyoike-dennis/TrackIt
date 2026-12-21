@@ -398,16 +398,34 @@ fun AccountsScreen(
                     fun addGroup(title: String, group: List<FinancialAccount>) {
                         if (group.isEmpty()) return
                         item {
-                            Row(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(if (balancesVisible) accountKes(group.sumOf { balances[it.id] ?: it.openingBalanceMinor }) else "KSh ••••••",
-                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text(if (balancesVisible) accountKes(group.sumOf { balances[it.id] ?: it.openingBalanceMinor }) else "KSh ••••••",
+                                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    group.forEach { account ->
+                                        AccountListCard(
+                                            account = account,
+                                            balance = balances[account.id] ?: account.openingBalanceMinor,
+                                            sharePercent = share(account),
+                                            balancesVisible = balancesVisible,
+                                            onClick = { selectedAccount = account }
+                                        )
+                                    }
+                                }
                             }
-                        }
-                        items(group, key = { it.id }) { account ->
-                            AccountListCard(account, balances[account.id] ?: account.openingBalanceMinor,
-                                share(account), balancesVisible) { selectedAccount = account }
                         }
                     }
                     addGroup("Banks", banks)
