@@ -5,6 +5,7 @@ import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,6 +36,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -284,154 +286,176 @@ fun BudgetScreen(
         } catch (_: Exception) {
             null
         }
-        AlertDialog(
+        val validLimit = runCatching {
+            parsedAllocation?.movePointRight(2)
+                ?.setScale(0, java.math.RoundingMode.HALF_UP)
+                ?.longValueExact()
+        }.getOrNull()?.let { it > 0L } == true
+        val validCategory = isSavingsForm || (
+            category.isNotBlank() &&
+                (editingBudgetId != null || availableExpenseCategories.any { it.name.equals(category, ignoreCase = true) })
+        )
+        ModalBottomSheet(
             onDismissRequest = { closeForm() },
-            title = {
-                Text(
-                    when {
-                        isSavingsForm && editingBudgetId == null -> "Set savings plan"
-                        isSavingsForm -> "Edit savings plan"
-                        editingBudgetId == null -> "Add category budget"
-                        else -> "Edit category budget"
-                    },
-                    fontWeight = FontWeight.Bold
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            when {
+                                isSavingsForm && editingBudgetId == null -> "Set savings plan"
+                                isSavingsForm -> "Edit savings plan"
+                                editingBudgetId == null -> "Add category budget"
+                                else -> "Edit category budget"
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (isSavingsForm) "Plan how much you want to save this month."
+                            else "Set a limit and choose how to track spending.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { closeForm() }) {
+                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                if (!isSavingsForm) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "EXPENSE CATEGORY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(enabled = editingBudgetId == null && availableExpenseCategories.isNotEmpty()) {
+                                    categorySearch = ""
+                                    categoryMenuExpanded = true
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        selectedCategoryPath.ifBlank { "Choose a category" },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (category.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                                        color = if (category.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (category.isBlank()) {
+                                        Text("Choose the specific subgroup that matches the expense",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Text(
+                                    if (editingBudgetId == null) "Choose  ›" else "Selected",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    if (availableExpenseCategories.isEmpty() && editingBudgetId == null) {
+                        Text("Create an expense category before setting its budget.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    Text("Budget style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = budgetType == MonthlyBudget.ONE_TIME,
+                            onClick = { budgetType = MonthlyBudget.ONE_TIME; validation = null },
+                            label = { Text("One-time") }
+                        )
+                        FilterChip(
+                            selected = budgetType == MonthlyBudget.RECURRING,
+                            onClick = { budgetType = MonthlyBudget.RECURRING; validation = null },
+                            label = { Text("Recurring") }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it; validation = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (isSavingsForm) "Planned savings this month (KSh)" else "Total monthly allocation (KSh)") },
+                    singleLine = true
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (isSavingsForm) {
-                            "Set how much you plan to save this month. Savings are tracked separately and are not counted as spending."
-                        } else {
-                            "Set a monthly allocation and choose how you want to track spending."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!isSavingsForm) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Monthly savings target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "EXPENSE CATEGORY",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "Your actual progress comes from savings contributions minus withdrawals recorded this month. It does not affect expense totals.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (budgetType == MonthlyBudget.RECURRING) {
+                            Text(
+                                if (dailyMinor != null && dailyMinor > 0L) "Daily allowance · ${formatKes(dailyMinor)}"
+                                else "Daily allowance is calculated automatically",
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable(enabled = editingBudgetId == null && availableExpenseCategories.isNotEmpty()) {
-                                        categorySearch = ""
-                                        categoryMenuExpanded = true
-                                    },
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            selectedCategoryPath.ifBlank { "Choose a category" },
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = if (category.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
-                                            color = if (category.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (category.isBlank()) {
-                                            Text("Choose the specific subgroup that matches the expense", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                    Text(
-                                        if (editingBudgetId == null) "Choose  ›" else "Selected",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                        if (availableExpenseCategories.isEmpty() && editingBudgetId == null) {
                             Text(
-                                "Create an expense category before setting its budget.",
+                                "The monthly allocation is divided across $daysInMonth days. Unused daily amounts do not roll over to the next day.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                        Text("Budget style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = budgetType == MonthlyBudget.ONE_TIME,
-                                onClick = { budgetType = MonthlyBudget.ONE_TIME; validation = null },
-                                label = { Text("One-time") }
-                            )
-                            FilterChip(
-                                selected = budgetType == MonthlyBudget.RECURRING,
-                                onClick = { budgetType = MonthlyBudget.RECURRING; validation = null },
-                                label = { Text("Recurring") }
-                            )
+                        } else {
+                            Text("Monthly spending pool", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Track spending against the full allocation for the month.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    OutlinedTextField(
-                        value = amount,
-                        onValueChange = { amount = it; validation = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (isSavingsForm) "Planned savings this month (KSh)" else "Total monthly allocation (KSh)") },
-                        singleLine = true
+                }
+                validation?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+
+                Button(
+                    onClick = { saveBudget() },
+                    enabled = validCategory && validLimit,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (isSavingsForm) {
-                                Text("Monthly savings target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Your actual progress comes from savings contributions minus withdrawals recorded this month. It does not affect expense totals.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else if (budgetType == MonthlyBudget.RECURRING) {
-                                Text(
-                                    if (dailyMinor != null && dailyMinor > 0L) "Daily allowance · ${formatKes(dailyMinor)}"
-                                    else "Daily allowance is calculated automatically",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "The monthly allocation is divided across $daysInMonth days. Unused daily amounts do not roll over to the next day.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    "Monthly spending pool",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "Track spending against the full allocation for the month.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    validation?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
+                ) {
+                    Text(
+                        if (isSavingsForm) "Save savings plan"
+                        else if (editingBudgetId == null) "Save budget" else "Update budget",
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
-            },
-            confirmButton = {
-                Button(onClick = { saveBudget() }) {
-                    Text(if (isSavingsForm) "Save savings plan" else if (editingBudgetId == null) "Save budget" else "Update budget")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { closeForm() }) { Text("Cancel") }
             }
-        )
+        }
     }
 
     LazyColumn(
