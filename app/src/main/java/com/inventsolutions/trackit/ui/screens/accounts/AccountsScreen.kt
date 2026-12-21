@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,6 +82,7 @@ private fun accountDate(epochMillis: Long): String =
 
 private fun FinancialAccount.typeLabel(): String = when (type) {
     FinancialAccount.MPESA -> "M-Pesa"
+    FinancialAccount.MOBILE_MONEY -> "Mobile money"
     FinancialAccount.BANK -> "Bank account"
     FinancialAccount.CASH -> "Cash"
     else -> "Other"
@@ -128,7 +130,7 @@ private fun AccountCheckGlyph(tint: Color) {
 @Composable
 private fun AccountTypeIcon(type: String, archived: Boolean) {
     val icon = when (type) {
-        FinancialAccount.MPESA -> R.drawable.ic_lucide_wallet
+        FinancialAccount.MPESA, FinancialAccount.MOBILE_MONEY -> R.drawable.ic_lucide_wallet
         FinancialAccount.CASH -> R.drawable.ic_lucide_banknote
         FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
         else -> R.drawable.ic_lucide_receipt
@@ -347,7 +349,7 @@ fun AccountsScreen(
                 )
                 val bankBalance = active.filter { it.type == FinancialAccount.BANK }
                     .sumOf { balances[it.id] ?: it.openingBalanceMinor }.coerceAtLeast(0L)
-                val mpesaBalance = active.filter { it.type == FinancialAccount.MPESA }
+                val mpesaBalance = active.filter { it.type == FinancialAccount.MPESA || it.type == FinancialAccount.MOBILE_MONEY }
                     .sumOf { balances[it.id] ?: it.openingBalanceMinor }.coerceAtLeast(0L)
                 val allocationTotal = bankBalance + mpesaBalance
                 val bankShare = if (allocationTotal > 0L) bankBalance.toFloat() / allocationTotal else 0f
@@ -359,7 +361,7 @@ fun AccountsScreen(
                 if (allocationTotal > 0L) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Banks $bankPercent%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
-                        Text("M-Pesa ${100 - bankPercent}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                        Text("${if (active.any { it.type == FinancialAccount.MOBILE_MONEY }) "Mobile money" else "M-Pesa"} ${100 - bankPercent}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))) {
                         if (bankShare > 0f) Box(Modifier.weight(bankShare).fillMaxHeight().background(MaterialTheme.colorScheme.onPrimary))
@@ -389,9 +391,12 @@ fun AccountsScreen(
                 ) {
                     val banks = active.filter { it.type == FinancialAccount.BANK }
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
-                    val mpesa = active.filter { it.type == FinancialAccount.MPESA }
+                    val mobileMoney = active.filter { it.type == FinancialAccount.MPESA || it.type == FinancialAccount.MOBILE_MONEY }
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
-                    val otherAccounts = active.filter { it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA }
+                    val otherAccounts = active.filter {
+                        it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA &&
+                            it.type != FinancialAccount.MOBILE_MONEY
+                    }
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val totalPositive = active.sumOf { (balances[it.id] ?: it.openingBalanceMinor).coerceAtLeast(0L) }
                     fun share(account: FinancialAccount): Int {
@@ -433,7 +438,7 @@ fun AccountsScreen(
                         }
                     }
                     addGroup("Banks", banks)
-                    addGroup("M-Pesa", mpesa)
+                    addGroup(if (mobileMoney.any { it.type == FinancialAccount.MOBILE_MONEY }) "Mobile money" else "M-Pesa", mobileMoney)
                     addGroup("Other accounts", otherAccounts)
                     if (archived.isNotEmpty()) {
                         item {
@@ -1047,10 +1052,16 @@ fun AccountsScreen(
         var balance by remember { mutableStateOf("") }
         val accountTypes = listOf(
             FinancialAccount.MPESA,
+            FinancialAccount.MOBILE_MONEY,
             FinancialAccount.BANK,
-            FinancialAccount.CASH,
-            FinancialAccount.OTHER
+            FinancialAccount.CASH
         )
+        val presets = when (type) {
+            FinancialAccount.MPESA -> listOf("M-Pesa Main", "Till", "Pochi")
+            FinancialAccount.MOBILE_MONEY -> listOf("Airtel Money")
+            FinancialAccount.BANK -> listOf("I&M Bank", "KCB Bank", "Equity Bank")
+            else -> emptyList()
+        }
         val parsedBalance = accountAmount(balance)
         val canAdd = name.isNotBlank() && parsedBalance != null && parsedBalance >= 0L
         ModalBottomSheet(
@@ -1059,7 +1070,7 @@ fun AccountsScreen(
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -1071,12 +1082,8 @@ fun AccountsScreen(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        TrackItIcon(
-                            R.drawable.ic_lucide_wallet,
-                            "Add account",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            size = 25.dp
-                        )
+                        TrackItIcon(R.drawable.ic_lucide_wallet, "Add account",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer, size = 25.dp)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Add account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1085,81 +1092,89 @@ fun AccountsScreen(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("ACCOUNT TYPE", style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    accountTypes.chunked(2).forEach { rowTypes ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowTypes.forEach { item ->
-                                val selected = type == item
-                                val label = when (item) {
-                                    FinancialAccount.MPESA -> "M-Pesa"
-                                    FinancialAccount.BANK -> "Bank"
-                                    FinancialAccount.CASH -> "Cash"
-                                    else -> "Other"
-                                }
-                                Card(
-                                    modifier = Modifier.weight(1f).clickable { type = item },
-                                    shape = RoundedCornerShape(15.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    ),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        if (selected) 1.5.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        accountTypes.forEach { item ->
+                            val selected = type == item
+                            val label = when (item) {
+                                FinancialAccount.MPESA -> "M-Pesa"
+                                FinancialAccount.MOBILE_MONEY -> "Mobile"
+                                FinancialAccount.BANK -> "Bank"
+                                else -> "Cash"
+                            }
+                            val icon = when (item) {
+                                FinancialAccount.MPESA, FinancialAccount.MOBILE_MONEY -> R.drawable.ic_lucide_wallet
+                                FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
+                                else -> R.drawable.ic_lucide_banknote
+                            }
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { type = item },
+                                shape = RoundedCornerShape(13.dp),
+                                colors = CardDefaults.cardColors(containerColor =
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (selected) 1.5.dp else 1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                    ) {
-                                        TrackItIcon(
-                                            when (item) {
-                                                FinancialAccount.MPESA -> R.drawable.ic_lucide_wallet
-                                                FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
-                                                FinancialAccount.CASH -> R.drawable.ic_lucide_banknote
-                                                else -> R.drawable.ic_lucide_receipt
-                                            },
-                                            null,
-                                            tint = if (selected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            size = 20.dp
-                                        )
-                                        Text(label, style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                                else MaterialTheme.colorScheme.onSurface)
-                                    }
+                                    TrackItIcon(icon, null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                                    Text(label, style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (presets.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("QUICK PICKS", style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            presets.forEach { preset ->
+                                AssistChip(
+                                    onClick = { name = preset },
+                                    label = { Text(preset) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("ACCOUNT NAME", style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(when (type) {
-                                FinancialAccount.MPESA -> "e.g. Main M-Pesa"
-                                FinancialAccount.BANK -> "e.g. Equity Bank"
-                                FinancialAccount.CASH -> "e.g. Wallet cash"
-                                else -> "e.g. Savings"
-                            })
-                        },
+                        placeholder = { Text(when (type) {
+                            FinancialAccount.MPESA -> "e.g. M-Pesa Main"
+                            FinancialAccount.MOBILE_MONEY -> "e.g. Airtel Money"
+                            FinancialAccount.BANK -> "e.g. KCB Bank"
+                            else -> "e.g. Wallet cash"
+                        }) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp)
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("OPENING BALANCE", style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
@@ -1173,9 +1188,7 @@ fun AccountsScreen(
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        supportingText = {
-                            Text("Your balance today becomes the starting point for tracking.")
-                        }
+                        supportingText = { Text("Your balance today becomes the starting point for tracking.") }
                     )
                 }
 
@@ -1184,10 +1197,8 @@ fun AccountsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { showAdd = false },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
+                    OutlinedButton(onClick = { showAdd = false },
+                        modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)
                     ) { Text("Cancel") }
                     Button(
                         onClick = {
