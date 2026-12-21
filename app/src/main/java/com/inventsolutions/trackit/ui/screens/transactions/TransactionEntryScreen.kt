@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -301,6 +302,22 @@ fun TransactionEntryScreen(
             }
             OutlinedButton(onClick = onBack) { Text("Cancel") }
         }
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(MoneyTransaction.EXPENSE to "Expense", MoneyTransaction.INCOME to "Income").forEach { (option, label) ->
+                val selected = type == option
+                Surface(
+                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable { onTypeChange(option) },
+                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Text(label, Modifier.padding(vertical = 11.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -323,12 +340,31 @@ fun TransactionEntryScreen(
                         if (errorMessage != null) onClearError()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Amount (KSh)") },
-                    placeholder = { Text("e.g. 2500") },
-                    prefix = { Text("KSh ") },
+                    textStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    placeholder = { Text("0", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                    prefix = { Text("KSh ", color = if (isIncome) MaterialTheme.colorScheme.primary else Color(0xFFE47B52)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = if (isIncome) MaterialTheme.colorScheme.primary else Color(0xFFE47B52)
+                    )
                 )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("50", "100", "200", "500", "1,000").forEach { quick ->
+                        Surface(
+                            Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable { amount = quick.replace(",", "") },
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(9.dp)
+                        ) {
+                            Text(quick, Modifier.padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
 
                 if (isIncome) {
                     OutlinedTextField(
