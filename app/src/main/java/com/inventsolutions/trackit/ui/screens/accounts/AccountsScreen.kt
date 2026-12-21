@@ -112,6 +112,20 @@ private fun AccountPrivacyGlyph(visible: Boolean) {
 }
 
 @Composable
+private fun AccountCheckGlyph(tint: Color) {
+    Canvas(Modifier.size(19.dp)) {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.18f, size.height * 0.52f)
+            lineTo(size.width * 0.42f, size.height * 0.75f)
+            lineTo(size.width * 0.84f, size.height * 0.27f)
+        }
+        drawPath(path, tint, style = Stroke(width = 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+@Composable
 private fun AccountTypeIcon(type: String, archived: Boolean) {
     val icon = when (type) {
         FinancialAccount.MPESA -> R.drawable.ic_lucide_wallet
@@ -495,40 +509,19 @@ fun AccountsScreen(
                     Modifier.fillMaxWidth().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(
-                                "AVAILABLE BALANCE",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                if (balancesVisible) accountKes(balances[detailAccount.id] ?: detailAccount.openingBalanceMinor) else "KSh ••••••",
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
-                        ) {
-                            Box(Modifier.padding(13.dp), contentAlignment = Alignment.Center) {
-                                TrackItIcon(
-                                    R.drawable.ic_lucide_wallet,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    size = 27.dp
-                                )
-                            }
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            "AVAILABLE BALANCE",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (balancesVisible) accountKes(balances[detailAccount.id] ?: detailAccount.openingBalanceMinor) else "KSh ••••••",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     androidx.compose.material3.HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant
@@ -558,32 +551,88 @@ fun AccountsScreen(
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !detailAccount.archived) {
+                            showReconcile = true
+                        },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            latestDetailReconciliation?.let { "Last checked · " + accountDate(it.reconciledAtEpochMillis) }
+                                ?: "Not reconciled yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Check now", style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            TrackItIcon(R.drawable.ic_lucide_chevron_right, null,
+                                tint = MaterialTheme.colorScheme.primary, size = 15.dp)
+                        }
+                    }
                 }
             }
 
-            Button(
-                onClick = {
-                    selectedAccount = null
-                    showTransfer = true
-                },
-                enabled = active.size >= 2 && !detailAccount.archived,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                    .padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 19.dp)
-                    Text("Move money")
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = active.size >= 2 && !detailAccount.archived) {
+                            selectedAccount = null
+                            showTransfer = true
+                        }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 19.dp,
+                        tint = if (active.size >= 2 && !detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                    Text("Move", style = MaterialTheme.typography.labelMedium,
+                        color = if (active.size >= 2 && !detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
                 }
-            }
-
-            OutlinedButton(
-                onClick = { showReconcile = true },
-                enabled = !detailAccount.archived,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 18.dp)
-                Text("  Reconcile account")
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !detailAccount.archived) {
+                            selectedAccount = null
+                            onLogEntry()
+                        }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp,
+                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                    Text("Log", style = MaterialTheme.typography.labelMedium,
+                        color = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                }
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !detailAccount.archived) { showReconcile = true }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    AccountCheckGlyph(
+                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    )
+                    Text("Reconcile", style = MaterialTheme.typography.labelMedium,
+                        color = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                }
             }
 
             val accountTransactions = transactions.filter {
@@ -647,36 +696,7 @@ fun AccountsScreen(
             }
 
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("RECONCILIATION", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        latestReconciliation?.let { "Last checked " + accountDate(it.reconciledAtEpochMillis) }
-                            ?: "Not reconciled yet",
-                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold
-                    )
-                    latestReconciliation?.let {
-                        Text(
-                            "Statement " + accountKes(it.statementBalanceMinor) +
-                                " · TrackIt before " + accountKes(it.systemBalanceMinor),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            if (it.adjustmentMinor == 0L) "Balances matched"
-                            else "Adjustment recorded: " + (if (it.adjustmentMinor > 0) "+" else "−") +
-                                accountKes(kotlin.math.abs(it.adjustmentMinor)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+
 
             Row(
                 Modifier.fillMaxWidth(),
