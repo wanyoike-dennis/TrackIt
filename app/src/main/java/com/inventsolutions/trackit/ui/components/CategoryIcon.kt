@@ -31,6 +31,7 @@ fun categoryIconResource(categoryName: String, iconKey: String? = null): Int {
         value.contains("medication") || value.contains("medicine") || value.contains("pharmacy") -> R.drawable.ic_lucide_pill
         listOf("education", "school", "training", "tuition").any { value.contains(it) } -> R.drawable.ic_lucide_graduation_cap
         value.contains("book") -> R.drawable.ic_lucide_book_open
+        listOf("personal", "lifestyle").any { value.contains(it) } -> R.drawable.ic_lucide_sparkles
         listOf("clothing", "apparel", "fashion").any { value.contains(it) } -> R.drawable.ic_lucide_shirt
         listOf("beauty", "hair", "salon").any { value.contains(it) } -> R.drawable.ic_lucide_sparkles
         listOf("entertainment", "electronics", "technology", "device").any { value.contains(it) } -> R.drawable.ic_lucide_monitor
