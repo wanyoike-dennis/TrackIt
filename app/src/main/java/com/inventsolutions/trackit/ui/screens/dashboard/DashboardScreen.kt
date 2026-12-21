@@ -617,8 +617,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             val viewingReports =
                 (selectedTab == "Activity" && activitySection == "Reports") ||
                     (selectedTab == "Budgets" && budgetsSection == "Reports")
-            if (entryType == null && selectedTab !in setOf("Home", "Budgets") && !viewingReports &&
-                selectedTab in setOf("Activity", "Accounts")) {
+            if (entryType == null && selectedTab == "Activity" && !viewingReports) {
                 if (selectedTab == "Activity" && !logFabExtended) {
                     FloatingActionButton(
                         onClick = { showLogOptions = true },
