@@ -1099,6 +1099,10 @@ fun AccountsScreen(
                         Text("Keep all your money in view.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    IconButton(onClick = { showAdd = false }) {
+                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1179,7 +1183,13 @@ fun AccountsScreen(
                             else -> "e.g. Wallet cash"
                         }) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        )
                     )
                 }
 
@@ -1192,37 +1202,46 @@ fun AccountsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("0.00") },
                         leadingIcon = {
-                            Text("KSh", style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(
+                                Modifier.clip(RoundedCornerShape(9.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                            ) {
+                                Text("KSh", style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
                         supportingText = { Text("Your balance today becomes the starting point for tracking.") }
                     )
                 }
 
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = {
+                        if (canAdd) {
+                            onAddAccount(name.trim(), type, parsedBalance!!)
+                            showAdd = false
+                        }
+                    },
+                    enabled = canAdd,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 ) {
-                    OutlinedButton(onClick = { showAdd = false },
-                        modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)
-                    ) { Text("Cancel") }
-                    Button(
-                        onClick = {
-                            if (canAdd) {
-                                onAddAccount(name.trim(), type, parsedBalance!!)
-                                showAdd = false
-                            }
-                        },
-                        enabled = canAdd,
-                        modifier = Modifier.weight(1.35f).height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp)
-                        Text("Add account", modifier = Modifier.padding(start = 7.dp))
-                    }
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp)
+                    Text("Save account", modifier = Modifier.padding(start = 8.dp),
+                        fontWeight = FontWeight.SemiBold)
                 }
             }
         }
