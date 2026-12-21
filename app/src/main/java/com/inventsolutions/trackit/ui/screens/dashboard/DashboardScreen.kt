@@ -1484,11 +1484,14 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             }
         ) {
             androidx.compose.foundation.layout.BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(maxHeight * 0.82f)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                TransactionEntryScreen(
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(maxHeight * 0.82f)
+                ) {
+                    TransactionEntryScreen(
                 type = entryType!!,
                 isSaving = uiState.isSaving,
                 errorMessage = uiState.errorMessage,
@@ -1524,7 +1527,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         }
                     }
                 }
-                )
+                    )
+                }
             }
         }
     }
