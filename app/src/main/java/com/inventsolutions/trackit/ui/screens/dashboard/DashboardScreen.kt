@@ -334,28 +334,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         }.sumOf { it.adjustmentMinor }
         account.id to (account.openingBalanceMinor + transactionMovement + transferMovement + financialMovement + reconciliationMovement)
     }
-    val accountBalancesTotal = uiState.accounts.filter { !it.archived }.sumOf { account ->
-        val transactionMovement = uiState.transactions.filter {
-            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
-        }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
-        val transferMovement = uiState.accountTransfers.filter {
-            it.createdAtEpochMillis >= account.openingDateEpochMillis &&
-                (it.fromAccountId == account.id || it.toAccountId == account.id)
-        }.sumOf { if (it.toAccountId == account.id) it.amountMinor else -it.amountMinor }
-        val financialMovement = uiState.financialEntries.filter {
-            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
-        }.sumOf {
-            when (it.entryType) {
-                FinancialRecordEntry.CONTRIBUTION, FinancialRecordEntry.REPAYMENT -> -it.amountMinor
-                FinancialRecordEntry.WITHDRAWAL, FinancialRecordEntry.COLLECTION -> it.amountMinor
-                else -> 0L
-            }
-        }
-        val reconciliationMovement = uiState.accountReconciliations.filter {
-            it.accountId == account.id && it.reconciledAtEpochMillis >= account.openingDateEpochMillis
-        }.sumOf { it.adjustmentMinor }
-        account.openingBalanceMinor + transactionMovement + transferMovement + financialMovement + reconciliationMovement
-    }
+    val accountBalancesTotal = uiState.accounts.filter { !it.archived }
+        .sumOf { accountBalancesMinor[it.id] ?: account.openingBalanceMinor }
     val availableBalance = if (uiState.accounts.any { !it.archived }) accountBalancesTotal
         else allIncome - allRecordedExpenses - totalSavingsBalance - debtRepaymentsRecorded + debtCollectionsRecorded
     val todayStart = remember {
