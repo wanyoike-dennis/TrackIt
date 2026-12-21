@@ -474,7 +474,6 @@ fun AccountsScreen(
                         if (!detailAccount.archived) {
                             DropdownMenuItem(
                                 text = { Text("Archive account", color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { TrackItIcon(R.drawable.ic_lucide_archive, null, tint = MaterialTheme.colorScheme.error, size = 19.dp) },
                                 onClick = {
                                     accountMenuExpanded = false
                                     onArchive(detailAccount)
