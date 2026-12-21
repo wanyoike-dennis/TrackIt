@@ -531,7 +531,7 @@ fun AccountsScreen(
                 }
                 Card(onClick = { showReconcile = true }, enabled = !detailAccount.archived, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        TrackItIcon(R.drawable.ic_lucide_check, null, size = 21.dp)
+                        Text("✓", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Reconcile", style = MaterialTheme.typography.labelSmall)
                     }
                 }
