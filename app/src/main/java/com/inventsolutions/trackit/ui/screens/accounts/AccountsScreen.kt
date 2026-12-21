@@ -1100,7 +1100,7 @@ fun AccountsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { showAdd = false }) {
-                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                        Text("×", style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1283,7 +1283,7 @@ fun AccountsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { showTransfer = false }) {
-                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                        Text("×", style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
