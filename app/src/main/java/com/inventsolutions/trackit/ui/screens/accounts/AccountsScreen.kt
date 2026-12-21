@@ -488,7 +488,6 @@ fun AccountsScreen(
                     DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("Edit account") },
-                            leadingIcon = { TrackItIcon(R.drawable.ic_lucide_edit, null, size = 19.dp) },
                             onClick = {
                                 accountMenuExpanded = false
                                 editingAccount = detailAccount
