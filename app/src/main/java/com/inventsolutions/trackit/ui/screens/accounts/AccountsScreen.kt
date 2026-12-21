@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -111,60 +112,32 @@ private fun AccountTypeIcon(type: String, archived: Boolean) {
 private fun AccountListCard(
     account: FinancialAccount,
     balance: Long,
-    onClick: () -> Unit,
-    onEdit: () -> Unit,
-    onArchive: () -> Unit
+    sharePercent: Int,
+    balancesVisible: Boolean,
+    onClick: () -> Unit
 ) {
-    var menuExpanded by remember(account.id) { mutableStateOf(false) }
+    val muted = account.archived || balance == 0L
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AccountTypeIcon(account.type, account.archived)
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AccountTypeIcon(account.type, muted)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    account.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (account.archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    if (account.archived) "${account.typeLabel()} · Archived" else account.typeLabel(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
+                    word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) }
+                }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                Text(if (account.archived) "${account.typeLabel()} · Archived" else account.typeLabel(),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    accountKes(balance),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (account.archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-                )
-                Text("Current balance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Box {
-                TextButton(
-                    onClick = { menuExpanded = true },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 4.dp)
-                ) {
-                    Text("⋮", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("View activity") }, onClick = { menuExpanded = false; onClick() })
-                    DropdownMenuItem(text = { Text("Edit account") }, onClick = { menuExpanded = false; onEdit() })
-                    if (!account.archived) {
-                        DropdownMenuItem(text = { Text("Archive account") }, onClick = { menuExpanded = false; onArchive() })
-                    }
-                }
+                Text(if (balancesVisible) accountKes(balance) else "••••••",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                Text(if (balancesVisible) "$sharePercent% of total" else "••%",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     }
 }
 
@@ -249,6 +222,7 @@ fun AccountsScreen(
     var activitySearch by remember { mutableStateOf("") }
     var activityType by remember { mutableStateOf("All activity") }
     var activityPeriod by remember { mutableStateOf("All time") }
+    var balancesVisible by remember { mutableStateOf(true) }
     val active = accounts.filter { !it.archived }
     val balances = accounts.associate { account ->
         val transactionMovement = transactions.filter {
@@ -285,18 +259,19 @@ fun AccountsScreen(
             .then(if (detailAccount != null) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (detailAccount == null) "Accounts" else detailAccount.name,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                if (detailAccount == null) "See where your money is held."
-                else "Account balance and recent activity.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (detailAccount == null) "Accounts" else detailAccount.name,
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(if (detailAccount == null) "See where your money is held." else "Account balance and recent activity.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (detailAccount == null) {
+                IconButton(onClick = { balancesVisible = !balancesVisible }) {
+                    Text(if (balancesVisible) "◉" else "◎", style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
         if (detailAccount == null) {
@@ -318,27 +293,34 @@ fun AccountsScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimary
                 )
-                Text(
-                    accountKes(active.sumOf { balances[it.id] ?: it.openingBalanceMinor }),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Text(
-                    "${active.size} active ${if (active.size == 1) "account" else "accounts"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
+                val bankBalance = active.filter { it.type == FinancialAccount.BANK }
+                    .sumOf { balances[it.id] ?: it.openingBalanceMinor }.coerceAtLeast(0L)
+                val mpesaBalance = active.filter { it.type == FinancialAccount.MPESA }
+                    .sumOf { balances[it.id] ?: it.openingBalanceMinor }.coerceAtLeast(0L)
+                val allocationTotal = bankBalance + mpesaBalance
+                val bankShare = if (allocationTotal > 0L) bankBalance.toFloat() / allocationTotal else 0f
+                val bankPercent = if (allocationTotal > 0L) (bankBalance * 100L / allocationTotal).toInt() else 0
+                Text(if (balancesVisible) accountKes(active.sumOf { balances[it.id] ?: it.openingBalanceMinor }) else "KSh ••••••",
+                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                Text("${active.size} active ${if (active.size == 1) "account" else "accounts"}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f))
+                if (allocationTotal > 0L) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Banks $bankPercent%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                        Text("M-Pesa ${100 - bankPercent}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))) {
+                        if (bankShare > 0f) Box(Modifier.weight(bankShare).fillMaxHeight().background(MaterialTheme.colorScheme.onPrimary))
+                        if (bankShare < 1f) Box(Modifier.weight(1f - bankShare).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
+                    }
+                }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { showAdd = true },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary, size = 23.dp)
-                    Text("Add account")
+                OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)) {
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp)
+                    Text("Add wallet")
                 }
                 OutlinedButton(
                     onClick = { showTransfer = true },
@@ -383,26 +365,32 @@ fun AccountsScreen(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    if (active.isNotEmpty()) {
+                    val banks = active.filter { it.type == FinancialAccount.BANK }
+                    val mpesa = active.filter { it.type == FinancialAccount.MPESA }
+                    val otherWallets = active.filter { it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA }
+                    val totalPositive = active.sumOf { (balances[it.id] ?: it.openingBalanceMinor).coerceAtLeast(0L) }
+                    fun share(account: FinancialAccount): Int {
+                        val value = (balances[account.id] ?: account.openingBalanceMinor).coerceAtLeast(0L)
+                        return if (totalPositive > 0L) (value * 100L / totalPositive).toInt() else 0
+                    }
+                    fun addGroup(title: String, group: List<FinancialAccount>) {
+                        if (group.isEmpty()) return
                         item {
-                            Text(
-                                "ACTIVE ACCOUNTS",
-                                modifier = Modifier.padding(top = 4.dp, bottom = 3.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(if (balancesVisible) accountKes(group.sumOf { balances[it.id] ?: it.openingBalanceMinor }) else "KSh ••••••",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        items(active, key = { it.id }) { account ->
-                            AccountListCard(
-                                account = account,
-                                balance = balances[account.id] ?: account.openingBalanceMinor,
-                                onClick = { selectedAccount = account },
-                                onEdit = { editingAccount = account },
-                                onArchive = { onArchive(account) }
-                            )
+                        items(group, key = { it.id }) { account ->
+                            AccountListCard(account, balances[account.id] ?: account.openingBalanceMinor,
+                                share(account), balancesVisible) { selectedAccount = account }
                         }
                     }
+                    addGroup("Banks", banks)
+                    addGroup("M-Pesa", mpesa)
+                    addGroup("Other wallets", otherWallets)
                     if (archived.isNotEmpty()) {
                         item {
                             Text(
