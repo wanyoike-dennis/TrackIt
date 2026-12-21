@@ -335,7 +335,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         account.id to (account.openingBalanceMinor + transactionMovement + transferMovement + financialMovement + reconciliationMovement)
     }
     val accountBalancesTotal = uiState.accounts.filter { !it.archived }
-        .sumOf { accountBalancesMinor[it.id] ?: account.openingBalanceMinor }
+        .sumOf { accountBalancesMinor[it.id] ?: 0L }
     val availableBalance = if (uiState.accounts.any { !it.archived }) accountBalancesTotal
         else allIncome - allRecordedExpenses - totalSavingsBalance - debtRepaymentsRecorded + debtCollectionsRecorded
     val todayStart = remember {
