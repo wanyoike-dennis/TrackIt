@@ -74,7 +74,7 @@ private fun formatKes(minor: Long): String {
     return "KSh " + formatter.format(minor / 100.0)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetScreen(
     monthLabel: String,
@@ -786,10 +786,9 @@ fun BudgetScreen(
             }
         } else {
             item {
-                androidx.compose.foundation.layout.FlowRow(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     expenseBudgets.forEach { budget ->
                         val categoryKey = budget.category.lowercase(Locale.getDefault())
@@ -811,17 +810,18 @@ fun BudgetScreen(
                         }
                         var optionsExpanded by remember(budget.id) { mutableStateOf(false) }
                         Surface(
+                            modifier = Modifier.fillMaxWidth(),
                             shape = CircleShape,
                             color = statusColor.copy(alpha = if (isDarkSurface) 0.13f else 0.08f),
                             border = BorderStroke(1.dp, statusColor.copy(alpha = 0.28f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 13.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 CategoryIcon(budget.category, size = 19.dp)
-                                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                                     Text(budget.category, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     Text(
                                         formatKes(remaining.coerceAtLeast(0L)) + " left",
