@@ -3,6 +3,7 @@ package com.inventsolutions.trackit.ui.screens.accounts
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,6 +90,22 @@ private fun FinancialRecordEntry.label(): String = when (entryType) {
     else -> "Financial movement"
 }
 
+
+@Composable
+private fun AccountPrivacyGlyph(visible: Boolean) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(23.dp)) {
+        val eye = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.08f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.02f, size.width * 0.92f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.98f, size.width * 0.08f, size.height * 0.5f)
+        }
+        drawPath(eye, tint, style = Stroke(width = 1.8.dp.toPx()))
+        drawCircle(tint, radius = size.minDimension * 0.12f, center = Offset(size.width * 0.5f, size.height * 0.5f))
+        if (!visible) drawLine(tint, Offset(size.width * 0.12f, size.height * 0.88f),
+            Offset(size.width * 0.88f, size.height * 0.12f), strokeWidth = 2.dp.toPx())
+    }
+}
 
 @Composable
 private fun AccountTypeIcon(type: String, archived: Boolean) {
@@ -268,8 +287,7 @@ fun AccountsScreen(
             }
             if (detailAccount == null) {
                 IconButton(onClick = { balancesVisible = !balancesVisible }) {
-                    Text(if (balancesVisible) "◉" else "◎", style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AccountPrivacyGlyph(visible = balancesVisible)
                 }
             }
         }
