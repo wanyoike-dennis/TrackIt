@@ -39,6 +39,7 @@ import com.inventsolutions.trackit.ui.theme.TrackItNavy
 import com.inventsolutions.trackit.data.local.ExpenseCategory
 import com.inventsolutions.trackit.data.local.FinancialAccount
 import com.inventsolutions.trackit.data.local.RecurringTransaction
+import com.inventsolutions.trackit.data.local.MoneyTransaction
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
 
@@ -248,6 +249,7 @@ fun ProfileScreen(
                 subtitle = "Manage income and expense groups",
                 icon = { TrackItIcon(R.drawable.ic_lucide_chart_pie, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "categories",
+                trailingLabel = "${categories.count { it.isActive }} active",
                 onClick = { expandedSection = if (expandedSection == "categories") null else "categories" }
             ) {
                 CategoryManagementScreen(
@@ -266,6 +268,7 @@ fun ProfileScreen(
                 subtitle = "Manage recurring income",
                 icon = { TrackItIcon(R.drawable.ic_lucide_calendar, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "payday",
+                trailingLabel = "${recurringTransactions.count { it.type == MoneyTransaction.INCOME && it.active }} active",
                 onClick = { expandedSection = if (expandedSection == "payday") null else "payday" }
             ) {
                 PaydayAutomationScreen(
@@ -283,6 +286,7 @@ fun ProfileScreen(
                 subtitle = "Export and restore your data",
                 icon = { TrackItIcon(R.drawable.ic_lucide_download, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "backup",
+                trailingLabel = if (autoBackupEnabled) "On" else "Off",
                 onClick = { expandedSection = if (expandedSection == "backup") null else "backup" }
             ) {
                 BackupRestoreScreen(
@@ -357,6 +361,7 @@ private fun ExpandableSettingsRow(
     icon: @Composable () -> Unit,
     expanded: Boolean,
     onClick: () -> Unit,
+    trailingLabel: String? = null,
     content: @Composable () -> Unit
 ) {
     Column {
@@ -377,11 +382,11 @@ private fun ExpandableSettingsRow(
                 )
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(
-                "›",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!trailingLabel.isNullOrBlank()) {
+                Text(trailingLabel, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TrackItIcon(R.drawable.ic_lucide_chevron_right, "Open", size = 18.dp)
         }
         if (expanded) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
