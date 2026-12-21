@@ -294,8 +294,13 @@ fun AccountsScreen(
                 Text("See where your money is held.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
-            IconButton(onClick = { balancesVisible = !balancesVisible }) {
-                AccountPrivacyGlyph(visible = balancesVisible)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showAdd = true }) {
+                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 22.dp)
+                }
+                IconButton(onClick = { balancesVisible = !balancesVisible }) {
+                    AccountPrivacyGlyph(visible = balancesVisible)
+                }
             }
         }
 
@@ -341,36 +346,6 @@ fun AccountsScreen(
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp)
-                    Text("Add wallet")
-                }
-                OutlinedButton(
-                    onClick = { showTransfer = true },
-                    modifier = Modifier.weight(1f),
-                    enabled = active.size >= 2,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 20.dp)
-                    Text("Transfer")
-                }
-            }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Your accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    "${accounts.size} total",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             if (accounts.isEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 28.dp),
@@ -391,8 +366,11 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     val banks = active.filter { it.type == FinancialAccount.BANK }
+                        .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val mpesa = active.filter { it.type == FinancialAccount.MPESA }
+                        .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val otherWallets = active.filter { it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA }
+                        .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val totalPositive = active.sumOf { (balances[it.id] ?: it.openingBalanceMinor).coerceAtLeast(0L) }
                     fun share(account: FinancialAccount): Int {
                         val value = (balances[account.id] ?: account.openingBalanceMinor).coerceAtLeast(0L)
@@ -537,6 +515,21 @@ fun AccountsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Button(
+                onClick = {
+                    selectedAccount = null
+                    showTransfer = true
+                },
+                enabled = active.size >= 2 && !detailAccount.archived,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 19.dp)
+                    Text("Move money")
                 }
             }
 
