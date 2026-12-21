@@ -364,14 +364,25 @@ fun BudgetScreen(
                                             Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                existingCategory.name,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                maxLines = 2
-                                            )
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                CategoryIcon(
+                                                    existingCategory.name,
+                                                    existingCategory.iconKey,
+                                                    size = 22.dp,
+                                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    existingCategory.name,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                    maxLines = 2
+                                                )
+                                            }
                                         }
                                     }
                                 }
