@@ -18,6 +18,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +46,7 @@ fun BackupRestoreScreen(
 
     Column(
         modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = if (embedded) 0.dp else 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (!embedded) {
@@ -60,8 +62,22 @@ fun BackupRestoreScreen(
             }
         }
 
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("BACKUP STATUS", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                Text(if (autoBackupEnabled) "Automatic backup is on" else "Automatic backup is off",
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(autoBackupStatus, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (autoBackupFolder != null) "Destination folder selected" else "No destination folder selected",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -77,7 +93,7 @@ fun BackupRestoreScreen(
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -92,17 +108,16 @@ fun BackupRestoreScreen(
 
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Text("Automatic weekly backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Automatic backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(autoBackupFolder?.let { "Backup folder selected" } ?: "Choose a folder where weekly backups will be saved.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = onChooseAutoBackupFolder, modifier = Modifier.fillMaxWidth()) {
                 Text(if (autoBackupFolder == null) "Choose backup folder" else "Change backup folder")
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Enable weekly backups", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("Weekly schedule", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = autoBackupEnabled, onCheckedChange = onAutoBackupEnabledChanged, enabled = autoBackupFolder != null)
             }
-            Text(autoBackupStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Backups run every 7 days while enabled. Android may delay background runs to save battery.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
