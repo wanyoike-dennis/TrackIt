@@ -266,8 +266,7 @@ fun AccountsScreen(
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var showReconcile by remember { mutableStateOf(false) }
     var activitySearch by remember { mutableStateOf("") }
-    var activityType by remember { mutableStateOf("All activity") }
-    var activityPeriod by remember { mutableStateOf("All time") }
+    var activityType by remember { mutableStateOf("All") }
     var balancesVisible by remember { mutableStateOf(true) }
     val active = accounts.filter { !it.archived }
     val balances = accounts.associate { account ->
@@ -684,14 +683,12 @@ fun AccountsScreen(
                 runningBalance += if (item.incoming) item.amount else -item.amount
                 item.copy(balanceAfter = runningBalance)
             }.asReversed()
-            val cutoff = when (activityPeriod) {
-                "30 days" -> System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
-                "90 days" -> System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000
-                else -> Long.MIN_VALUE
-            }
             val visibleActivity = activityWithBalances.filter { item ->
-                (activityType == "All activity" || item.kind == activityType) && item.time >= cutoff &&
-                    (activitySearch.isBlank() || item.title.contains(activitySearch, true) || item.detail.contains(activitySearch, true))
+                (activityType == "All" ||
+                    (activityType == "In" && item.incoming) ||
+                    (activityType == "Out" && !item.incoming)) &&
+                    (activitySearch.isBlank() || item.title.contains(activitySearch, true) ||
+                        item.detail.contains(activitySearch, true))
             }
 
 
@@ -706,47 +703,61 @@ fun AccountsScreen(
                 Text("${visibleActivity.size} of ${activity.size}", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedTextField(value = activitySearch, onValueChange = { activitySearch = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search account history") })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                var typeMenu by remember { mutableStateOf(false) }
-                var periodMenu by remember { mutableStateOf(false) }
-                Box(Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { typeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(activityType) }
-                    DropdownMenu(typeMenu, { typeMenu = false }) {
-                        listOf("All activity", "Income", "Expenses", "Transfers", "Savings & debt", "Adjustments").forEach {
-                            DropdownMenuItem(text = { Text(it) }, onClick = { activityType = it; typeMenu = false })
-                        }
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { periodMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(activityPeriod) }
-                    DropdownMenu(periodMenu, { periodMenu = false }) {
-                        listOf("All time", "30 days", "90 days").forEach {
-                            DropdownMenuItem(text = { Text(it) }, onClick = { activityPeriod = it; periodMenu = false })
-                        }
-                    }
-                }
-            }
-            if (activity.isEmpty() || visibleActivity.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            if (activity.isEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = !detailAccount.archived) { onLogEntry() }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(if (activity.isEmpty()) "No activity yet" else "No matching transactions", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Income, expenses and transfers recorded against this account will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    TrackItIcon(
+                        R.drawable.ic_lucide_plus,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        size = 17.dp
+                    )
+                    Text(
+                        "Log first entry",
+                        modifier = Modifier.padding(start = 7.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else {
+                OutlinedTextField(
+                    value = activitySearch,
+                    onValueChange = { activitySearch = it },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    singleLine = true,
+                    placeholder = { Text("Search account history") },
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("All", "In", "Out").forEach { filter ->
+                        androidx.compose.material3.FilterChip(
+                            selected = activityType == filter,
+                            onClick = { activityType = filter },
+                            label = { Text(filter) }
                         )
                     }
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    visibleActivity.forEach { item ->
-                        AccountActivityCard(item.title, item.detail, item.time, item.amount, item.incoming, item.balanceAfter, balancesVisible)
+                if (visibleActivity.isEmpty()) {
+                    Text(
+                        "No matching entries",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        visibleActivity.forEach { item ->
+                            AccountActivityCard(item.title, item.detail, item.time, item.amount, item.incoming, item.balanceAfter, balancesVisible)
+                        }
                     }
                 }
             }
