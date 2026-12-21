@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.FinancialAccount
@@ -54,10 +55,32 @@ fun PaydayAutomationScreen(
     var showForm by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<RecurringTransaction?>(null) }
 
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Track expected income from salary and other regular sources.", style = MaterialTheme.typography.bodyMedium)
+    val activeSchedules = incomeSchedules.filter { it.active }
+    val monthlyExpectedMinor = activeSchedules.sumOf { schedule ->
+        when (schedule.frequency) {
+            RecurringTransaction.WEEKLY -> schedule.amountMinor * 52L / 12L
+            RecurringTransaction.BIWEEKLY -> schedule.amountMinor * 26L / 12L
+            else -> schedule.amountMinor
+        }
+    }
+    val monthlyExpected = NumberFormat.getNumberInstance(Locale("en", "KE")).format(monthlyExpectedMinor / 100.0)
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("EXPECTED MONTHLY INCOME", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                Text("KSh $monthlyExpected / mo", style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace)
+                Text("${activeSchedules.size} active ${if (activeSchedules.size == 1) "schedule" else "schedules"}",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+        Text("Expected income is tracked automatically; TrackIt does not verify deposits.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (incomeSchedules.isNotEmpty() && !showForm) {
-            Text("SAVED INCOME", style = MaterialTheme.typography.labelMedium,
+            Text("RECURRING INCOME", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
             incomeSchedules.forEach { item ->
                 val accountName = accounts.firstOrNull { it.id == item.accountId }?.name ?: "Account unavailable"
@@ -66,15 +89,14 @@ fun PaydayAutomationScreen(
                     onEdit = { editingSchedule = item; showForm = true },
                     onDelete = { pendingDelete = item })
             }
-            Button(onClick = { editingSchedule = null; showForm = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("＋ Add income")
-            }
         }
         if (incomeSchedules.isEmpty() && !showForm) {
-            Text("No income schedules saved yet.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { editingSchedule = null; showForm = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("＋ Add income")
+            Text("No recurring income yet. Add a salary or another regular income source.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!showForm) {
+            OutlinedButton(onClick = { editingSchedule = null; showForm = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("＋ Add recurring income")
             }
         }
         if (showForm) {
@@ -117,91 +139,35 @@ private fun IncomeScheduleCard(
     var actionsExpanded by remember(item.id) { mutableStateOf(false) }
     val frequency = when (item.frequency) {
         RecurringTransaction.WEEKLY -> "Weekly"
-        RecurringTransaction.BIWEEKLY -> "Every two weeks"
+        RecurringTransaction.BIWEEKLY -> "Biweekly"
         else -> "Monthly"
     }
 
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "KES $amount",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    Text("Status:", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        if (item.active) "ACTIVE" else "PAUSED",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (item.active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("KSh $amount", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace)
                 }
-                Switch(checked = item.active, onCheckedChange = onSetActive, modifier = Modifier.padding(vertical = 0.dp))
-            }
-
-            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Frequency", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(frequency, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Next payday", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(nextDate, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Destination", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(accountName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            }
-
-            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Switch(checked = item.active, onCheckedChange = onSetActive)
                 Box {
-                    IconButton(onClick = { actionsExpanded = true }, modifier = Modifier.padding(0.dp)) {
+                    IconButton(onClick = { actionsExpanded = true }) {
                         Text("⋮", style = MaterialTheme.typography.titleLarge)
                     }
-                    DropdownMenu(
-                        expanded = actionsExpanded,
-                        onDismissRequest = { actionsExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Edit") },
-                            onClick = { actionsExpanded = false; onEdit() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            onClick = { actionsExpanded = false; onDelete() }
-                        )
+                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Edit") }, onClick = { actionsExpanded = false; onEdit() })
+                        DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { actionsExpanded = false; onDelete() })
                     }
                 }
             }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("$frequency  ·  Next $nextDate  ·  → $accountName",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -232,7 +198,7 @@ private fun PaydayIncomeForm(
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Income name") }, singleLine = true)
             OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
-                label = { Text("Expected amount (KES)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                label = { Text("Expected amount (KSh)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
             Text("Payment frequency", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(RecurringTransaction.WEEKLY to "Weekly", RecurringTransaction.BIWEEKLY to "Biweekly",
