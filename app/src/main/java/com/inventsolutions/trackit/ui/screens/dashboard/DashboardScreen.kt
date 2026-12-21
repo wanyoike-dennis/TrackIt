@@ -61,6 +61,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inventsolutions.trackit.data.local.MoneyTransaction
+import com.inventsolutions.trackit.data.local.ExpenseCategory
 import com.inventsolutions.trackit.data.local.RecurringTransaction
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
@@ -755,6 +756,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     .groupBy { it.category.lowercase(Locale.getDefault()) }
                                     .mapValues { (_, items) -> items.sumOf { it.amountMinor } },
                                 onSaveBudget = viewModel::saveBudget,
+                                onCreateCategory = { name -> viewModel.createManagedCategory(name, ExpenseCategory.EXPENSE, null) },
                                 onDeleteBudget = viewModel::deleteBudget,
                                 onBackToHome = { selectedTab = "Home" }
                             )
