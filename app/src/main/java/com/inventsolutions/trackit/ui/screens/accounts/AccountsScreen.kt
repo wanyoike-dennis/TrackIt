@@ -140,14 +140,15 @@ private fun AccountListCard(
     onClick: () -> Unit
 ) {
     val muted = account.archived || balance == 0L
+    val displayName = account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
+        word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    }.replace("M-pesa", "M-Pesa")
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             AccountTypeIcon(account.type, muted)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
-                    word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) }
-                }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                Text(displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                 Text(if (account.archived) "${account.typeLabel()} · Archived" else account.typeLabel(),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
