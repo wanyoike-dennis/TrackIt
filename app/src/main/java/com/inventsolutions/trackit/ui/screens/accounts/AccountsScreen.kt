@@ -465,7 +465,10 @@ fun AccountsScreen(
     val latestDetailReconciliation = detailReconciliations.maxByOrNull { it.reconciledAtEpochMillis }
 
     if (detailAccount != null) {
-            ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
+            ModalBottomSheet(
+                onDismissRequest = { selectedAccount = null },
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
