@@ -95,8 +95,19 @@ fun MpesaSmsSettingsScreen(
     }
 
     val selectedPending = pending.firstOrNull { it.id == selectedPendingId }
+    val reviewAccountBalancesMinor = remember(accounts, transactions) {
+        accounts.associate { account ->
+            val transactionMovement = transactions.filter {
+                it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
+            account.id to (account.openingBalanceMinor + transactionMovement)
+        }
+    }
     if (selectedPending != null) {
         var treatAsTransfer by remember(selectedPending.id) { mutableStateOf(selectedPending.isAccountTransfer) }
+        var reviewType by remember(selectedPending.id) {
+            mutableStateOf(if (selectedPending.type == "TRANSFER") MoneyTransaction.EXPENSE else selectedPending.type)
+        }
         if (treatAsTransfer) {
             BankTransferReviewScreen(
                 pending = selectedPending,
@@ -111,7 +122,7 @@ fun MpesaSmsSettingsScreen(
             return
         }
         TransactionEntryScreen(
-            type = if (selectedPending.type == "TRANSFER") MoneyTransaction.EXPENSE else selectedPending.type,
+            type = reviewType,
             isSaving = isSaving,
             errorMessage = errorMessage,
             budgets = budgets,
@@ -119,6 +130,7 @@ fun MpesaSmsSettingsScreen(
             expenseCategories = expenseCategories,
             allowances = allowances,
             accounts = accounts,
+            accountBalancesMinor = reviewAccountBalancesMinor,
             initialAmountMinor = selectedPending.amountMinor,
             initialDescription = selectedPending.description,
             initialDateEpochMillis = selectedPending.dateEpochMillis,
@@ -127,6 +139,7 @@ fun MpesaSmsSettingsScreen(
             screenSubtitle = "Check and complete the details before adding it to TrackIt.",
             submitButtonLabel = "Approve & save transaction",
             onBack = { selectedPendingId = null },
+            onTypeChange = { reviewType = it },
             onClearError = onClearError,
             onCreateCategory = onCreateCategory,
             onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
