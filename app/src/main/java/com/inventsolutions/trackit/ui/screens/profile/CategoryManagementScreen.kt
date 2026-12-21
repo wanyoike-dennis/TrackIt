@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.ExpenseCategory
+import com.inventsolutions.trackit.ui.components.CategoryIcon
 
 @Composable
 fun CategoryManagementScreen(
@@ -98,7 +99,8 @@ fun CategoryManagementScreen(
             ) {
                 Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        CategoryIcon(parent.name, parent.iconKey, size = 26.dp)
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(parent.name, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (children.any { it.parentCategoryId == parent.id }) "Main category" else "Category",
@@ -120,8 +122,8 @@ fun CategoryManagementScreen(
                                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("↳", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.size(8.dp))
+                                CategoryIcon(child.name, child.iconKey, size = 21.dp)
+                                Spacer(Modifier.size(10.dp))
                                 Text(child.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                 TextButton(onClick = {
                                     editingCategory = child
@@ -138,7 +140,8 @@ fun CategoryManagementScreen(
             Text("Hidden categories", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             inactiveCategories.forEach { hidden ->
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    CategoryIcon(hidden.name, hidden.iconKey, size = 22.dp)
+                    Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(hidden.name, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             if (hidden.parentCategoryId == null) "Main category" else "Subcategory",
