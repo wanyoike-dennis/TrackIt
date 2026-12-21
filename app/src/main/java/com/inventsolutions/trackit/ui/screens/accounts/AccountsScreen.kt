@@ -1246,12 +1246,19 @@ fun AccountsScreen(
     }
 
     if (showTransfer) {
-        var fromId by remember(active) { mutableStateOf(active.firstOrNull()?.id ?: 0L) }
-        var toId by remember(active) { mutableStateOf(active.getOrNull(1)?.id ?: 0L) }
+        val bestSource = active.filter { (balances[it.id] ?: 0L) > 0L }
+            .maxByOrNull { balances[it.id] ?: 0L } ?: active.firstOrNull()
+        var fromId by remember(active, balances) { mutableStateOf(bestSource?.id ?: 0L) }
+        var toId by remember(active, balances) {
+            mutableStateOf(active.firstOrNull { it.id != bestSource?.id }?.id ?: 0L)
+        }
         var amount by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
         var fromExpanded by remember { mutableStateOf(false) }
         var toExpanded by remember { mutableStateOf(false) }
+        val parsedAmount = accountAmount(amount)
+        val sourceBalance = balances[fromId] ?: 0L
+        val insufficientFunds = parsedAmount != null && parsedAmount > 0L && parsedAmount > sourceBalance
         ModalBottomSheet(
             onDismissRequest = { showTransfer = false },
             containerColor = MaterialTheme.colorScheme.surface
@@ -1264,23 +1271,67 @@ fun AccountsScreen(
                 Text("FROM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Box {
                     OutlinedButton(onClick = { fromExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(active.firstOrNull { it.id == fromId }?.name ?: "Select source")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(active.firstOrNull { it.id == fromId }?.name ?: "Select source")
+                            Text(accountKes(sourceBalance), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                     DropdownMenu(fromExpanded, { fromExpanded = false }) {
-                        active.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { fromId = item.id; fromExpanded = false }) }
+                        active.forEach { item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text(item.name)
+                                        Text(accountKes(balances[item.id] ?: 0L),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                },
+                                onClick = { fromId = item.id; fromExpanded = false }
+                            )
+                        }
                     }
                 }
                 Text("TO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Box {
                     OutlinedButton(onClick = { toExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(active.firstOrNull { it.id == toId }?.name ?: "Select destination")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(active.firstOrNull { it.id == toId }?.name ?: "Select destination")
+                            Text(accountKes(balances[toId] ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                     DropdownMenu(toExpanded, { toExpanded = false }) {
-                        active.filter { it.id != fromId }.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { toId = item.id; toExpanded = false }) }
+                        active.filter { it.id != fromId }.forEach { item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text(item.name)
+                                        Text(accountKes(balances[item.id] ?: 0L),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                },
+                                onClick = { toId = item.id; toExpanded = false }
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(amount, { amount = it }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("Amount (KSh)") }, singleLine = true)
+                if (insufficientFunds) {
+                    Text(
+                        "Insufficient funds. " + (active.firstOrNull { it.id == fromId }?.name ?: "This account") +
+                            " has " + accountKes(sourceBalance) + " available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("Note (optional)") }, singleLine = true)
                 Text("Transfers don't count as income or expenses.", style = MaterialTheme.typography.bodySmall,
@@ -1289,17 +1340,16 @@ fun AccountsScreen(
                     TextButton(onClick = { showTransfer = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     Button(onClick = {
                         val parsed = accountAmount(amount)
-                        if (fromId != toId && parsed != null && parsed > 0L) {
+                        if (fromId != toId && parsed != null && parsed > 0L && parsed <= sourceBalance) {
                             onTransfer(fromId, toId, parsed, System.currentTimeMillis(), note)
                             showTransfer = false
                         }
-                    }, enabled = fromId != toId && accountAmount(amount)?.let { it > 0L } == true,
+                    }, enabled = fromId != toId && parsedAmount?.let { it > 0L && it <= sourceBalance } == true,
                         modifier = Modifier.weight(1f)) { Text("Transfer") }
                 }
             }
         }
     }
-
     if (errorMessage != null) {
         AlertDialog(onDismissRequest = onClearError, title = { Text("Couldn't complete action") },
             text = { Text(errorMessage) }, confirmButton = { TextButton(onClick = onClearError) { Text("OK") } })
