@@ -125,7 +125,7 @@ fun TransactionEntryScreen(
     var categorySearch by remember { mutableStateOf("") }
     var allowanceMenuExpanded by remember { mutableStateOf(false) }
     var selectedAllowanceId by remember { mutableStateOf<Long?>(null) }
-    var selectedAccountId by remember(accounts, accountBalancesMinor) { mutableStateOf(accounts.filter { !it.archived }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id) }
+    var selectedAccountId by remember(accounts) { mutableStateOf(accounts.filter { !it.archived }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var createCategoryDialog by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
@@ -314,7 +314,13 @@ fun TransactionEntryScreen(
             listOf(MoneyTransaction.EXPENSE to "Expense", MoneyTransaction.INCOME to "Income").forEach { (option, label) ->
                 val selected = type == option
                 Surface(
-                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable { onTypeChange(option) },
+                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
+                        if (option != type) {
+                            category = ""
+                            selectedAllowanceId = null
+                            onTypeChange(option)
+                        }
+                    },
                     color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
                     shape = RoundedCornerShape(11.dp)
                 ) {
@@ -356,7 +362,7 @@ fun TransactionEntryScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("50", "100", "200", "500", "1,000").forEach { quick ->
                         Surface(
-                            Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable { amount = quick.replace(",", "") },
+                            Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable { amount = quick.replace(",", ""); if (errorMessage != null) onClearError() },
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                             shape = RoundedCornerShape(9.dp)
                         ) {
