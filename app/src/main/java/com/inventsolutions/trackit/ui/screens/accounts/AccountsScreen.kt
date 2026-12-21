@@ -594,14 +594,6 @@ fun AccountsScreen(
             }
 
 
-            Card(onClick = { if (!detailAccount.archived) showReconcile = true }, enabled = !detailAccount.archived, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    val reconciled = latestDetailReconciliation != null
-                    Text(if (reconciled) "Verified · Last checked ${accountDate(latestDetailReconciliation!!.reconciledAtEpochMillis)}" else "Not reconciled yet", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (reconciled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (detailAccount.archived) "Archived" else "Check now ›", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
