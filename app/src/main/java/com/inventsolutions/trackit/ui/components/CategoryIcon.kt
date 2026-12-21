@@ -15,7 +15,7 @@ import com.inventsolutions.trackit.R
 fun categoryIconResource(categoryName: String, iconKey: String? = null): Int {
     val value = "$categoryName $iconKey".lowercase().replace('_', ' ').replace('-', ' ')
     return when {
-        listOf("data", "internet", "wi fi", "wifi", "communication").any(value::contains) -> R.drawable.ic_lucide_wifi
+        listOf("data", "internet", "wi fi", "wifi", "communication").any { value.contains(it) } -> R.drawable.ic_lucide_wifi
         value.contains("airtime") || value.contains("phone") -> R.drawable.ic_lucide_smartphone
         value.contains("public transport") || value.contains("bus") || value.contains("matatu") -> R.drawable.ic_lucide_bus
         listOf("transport", "taxi", "fuel", "vehicle", "travel", "fare", "car").any(value::contains) -> R.drawable.ic_lucide_car_front
