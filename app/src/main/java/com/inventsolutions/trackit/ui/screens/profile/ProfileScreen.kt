@@ -99,38 +99,64 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                TrackItIcon(R.drawable.ic_lucide_arrow_left, "Back", size = 21.dp, tint = MaterialTheme.colorScheme.onSurface)
+            }
+            Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
-        ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    "Make TrackIt yours.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Text(
-                    "Your preferences, your control.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    expandedSection = if (expandedSection == "profile") null else "profile"
+                }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(initials, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(fullName.ifBlank { "Your profile" }, style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold)
+                    Text(email.ifBlank { phone.ifBlank { "Add your email or phone" } },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(location.ifBlank { "Kiambu" }, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TrackItIcon(R.drawable.ic_lucide_chevron_right, "Edit profile", size = 19.dp)
             }
+        }
+        if (expandedSection == "profile") {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                PersonalInformationScreen(onBack = ::closePersonalInformation, embedded = true)
+            }
+        }
 
             Row(
                 modifier = Modifier
@@ -199,10 +225,10 @@ fun ProfileScreen(
             }
         }
 
-        SettingsSection(title = "PERSONALIZATION") {
+        SettingsSection(title = "Personalization") {
             ExpandableSettingsRow(
                 title = "Appearance",
-                subtitle = "Choose light, dark or system theme",
+                subtitle = "Light, dark or system",
                 icon = { TrackItIcon(R.drawable.ic_lucide_settings, null, tint = MaterialTheme.colorScheme.primary, size = 21.dp) },
                 expanded = expandedSection == "appearance",
                 onClick = { expandedSection = if (expandedSection == "appearance") null else "appearance" }
@@ -216,11 +242,11 @@ fun ProfileScreen(
             }
         }
 
-        SettingsSection(title = "FINANCIAL DATA") {
+        SettingsSection(title = "Financial data") {
             ExpandableSettingsRow(
                 title = "Categories",
-                subtitle = "Organize income and expenses into main categories and subcategories",
-                icon = { Text("▦", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                subtitle = "Manage income and expense groups",
+                icon = { TrackItIcon(R.drawable.ic_lucide_chart_pie, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "categories",
                 onClick = { expandedSection = if (expandedSection == "categories") null else "categories" }
             ) {
@@ -237,8 +263,8 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ExpandableSettingsRow(
                 title = "Payday Automation",
-                subtitle = "Automatically record expected salary or regular income",
-                icon = { Text("↻", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                subtitle = "Manage recurring income",
+                icon = { TrackItIcon(R.drawable.ic_lucide_calendar, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "payday",
                 onClick = { expandedSection = if (expandedSection == "payday") null else "payday" }
             ) {
@@ -254,8 +280,8 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ExpandableSettingsRow(
                 title = "Backup & Restore",
-                subtitle = "Manage copies of your financial records",
-                icon = { Text("⇅", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+                subtitle = "Export and restore your data",
+                icon = { TrackItIcon(R.drawable.ic_lucide_download, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "backup",
                 onClick = { expandedSection = if (expandedSection == "backup") null else "backup" }
             ) {
@@ -274,8 +300,8 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ExpandableSettingsRow(
                 title = "Bank & M-Pesa SMS import",
-                subtitle = "Manage supported transaction detection",
-                icon = { Text("K", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                subtitle = "Detect M-Pesa and bank messages",
+                icon = { TrackItIcon(R.drawable.ic_lucide_message_square, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "sms",
                 onClick = { expandedSection = if (expandedSection == "sms") null else "sms" }
             ) {
@@ -292,20 +318,9 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(
-                "TRACKIT",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "Your personal finance companion",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "VERSION 1.0",
+                "TrackIt · v1.0 · Local offline vault",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(Modifier.size(4.dp))
@@ -350,8 +365,8 @@ private fun ExpandableSettingsRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) { icon() }
+            Surface(shape = RoundedCornerShape(11.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) { icon() }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -363,8 +378,8 @@ private fun ExpandableSettingsRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                if (expanded) "⌃" else "⌄",
-                style = MaterialTheme.typography.titleLarge,
+                "›",
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
