@@ -709,7 +709,7 @@ fun TransactionEntryScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_down_right else R.drawable.ic_lucide_arrow_up_right, null, tint = Color.White); Text(submitButtonLabel ?: if (isIncome) "Save income" else "Add expense", color = Color.White)
+                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_down_left else R.drawable.ic_lucide_arrow_up_right, null, tint = Color.White); Text(submitButtonLabel ?: if (isIncome) "Save income" else "Add expense", color = Color.White)
             }
         }
         Text("Your transaction is saved on this device and works offline.",
