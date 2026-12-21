@@ -404,6 +404,9 @@ fun TransactionEntryScreen(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
+                                if (category.isNotBlank()) {
+                                    CategoryIcon(category, selectedCategoryEntity?.iconKey, size = 22.dp)
+                                }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(selectedCategoryLabel.ifBlank {
                                         if (selectableCategories.isEmpty()) "No income categories defined" else "Choose an income category"
@@ -474,6 +477,9 @@ fun TransactionEntryScreen(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
+                                if (category.isNotBlank()) {
+                                    CategoryIcon(category, selectedCategoryEntity?.iconKey, size = 22.dp)
+                                }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(selectedCategoryLabel.ifBlank { "Choose a category" },
                                         style = MaterialTheme.typography.bodyLarge,
