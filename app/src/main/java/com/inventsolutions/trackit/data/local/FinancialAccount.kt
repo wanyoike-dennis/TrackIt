@@ -18,8 +18,9 @@ data class FinancialAccount(
     companion object {
         const val CASH = "CASH"
         const val MPESA = "MPESA"
+        const val MOBILE_MONEY = "MOBILE_MONEY"
         const val BANK = "BANK"
         const val OTHER = "OTHER"
-        val TYPES = setOf(CASH, MPESA, BANK, OTHER)
+        val TYPES = setOf(CASH, MPESA, MOBILE_MONEY, BANK, OTHER)
     }
 }
