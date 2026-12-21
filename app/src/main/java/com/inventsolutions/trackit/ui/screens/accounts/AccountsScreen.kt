@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -981,18 +982,23 @@ fun AccountsScreen(
         var type by remember { mutableStateOf(FinancialAccount.MPESA) }
         var balance by remember { mutableStateOf("") }
         var typeExpanded by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            title = { Text("Add account") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Account name") }, singleLine = true)
-                    OutlinedButton(onClick = { typeExpanded = true }) { Text(when (type) {
-                        FinancialAccount.MPESA -> "M-Pesa"
-                        FinancialAccount.BANK -> "Bank"
-                        FinancialAccount.CASH -> "Cash"
-                        else -> "Other"
-                    }) }
+        ModalBottomSheet(onDismissRequest = { showAdd = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Text("Add wallet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Add a place where you keep money.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Wallet name") }, singleLine = true)
+                Box {
+                    OutlinedButton(onClick = { typeExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(when (type) {
+                            FinancialAccount.MPESA -> "M-Pesa"
+                            FinancialAccount.BANK -> "Bank"
+                            FinancialAccount.CASH -> "Cash"
+                            else -> "Other"
+                        })
+                    }
                     DropdownMenu(typeExpanded, { typeExpanded = false }) {
                         listOf(FinancialAccount.MPESA, FinancialAccount.CASH, FinancialAccount.BANK, FinancialAccount.OTHER).forEach { item ->
                             DropdownMenuItem(text = { Text(when (item) {
@@ -1003,22 +1009,24 @@ fun AccountsScreen(
                             }) }, onClick = { type = item; typeExpanded = false })
                         }
                     }
-                    OutlinedTextField(balance, { balance = it }, label = { Text("Current balance (KSh)") }, singleLine = true)
-                    Text("Enter what is actually in this account today. This becomes its opening balance.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val parsed = accountAmount(balance)
-                    if (name.isNotBlank() && parsed != null && parsed >= 0L) {
-                        onAddAccount(name, type, parsed)
-                        showAdd = false
-                    }
-                }) { Text("Save account") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
-        )
+                OutlinedTextField(balance, { balance = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Current balance (KSh)") }, singleLine = true)
+                Text("This becomes the wallet's opening balance.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    Button(onClick = {
+                        val parsed = accountAmount(balance)
+                        if (name.isNotBlank() && parsed != null && parsed >= 0L) {
+                            onAddAccount(name, type, parsed)
+                            showAdd = false
+                        }
+                    }, enabled = name.isNotBlank() && accountAmount(balance)?.let { it >= 0L } == true,
+                        modifier = Modifier.weight(1f)) { Text("Add wallet") }
+                }
+            }
+        }
     }
 
     if (showTransfer) {
@@ -1028,42 +1036,49 @@ fun AccountsScreen(
         var note by remember { mutableStateOf("") }
         var fromExpanded by remember { mutableStateOf(false) }
         var toExpanded by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { showTransfer = false },
-            title = { Text("Transfer between accounts") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("From")
-                    OutlinedButton(onClick = { fromExpanded = true }) {
+        ModalBottomSheet(onDismissRequest = { showTransfer = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Transfer money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Move money between your own wallets.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("FROM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    OutlinedButton(onClick = { fromExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(active.firstOrNull { it.id == fromId }?.name ?: "Select source")
                     }
                     DropdownMenu(fromExpanded, { fromExpanded = false }) {
                         active.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { fromId = item.id; fromExpanded = false }) }
                     }
-                    Text("To")
-                    OutlinedButton(onClick = { toExpanded = true }) {
+                }
+                Text("TO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    OutlinedButton(onClick = { toExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(active.firstOrNull { it.id == toId }?.name ?: "Select destination")
                     }
                     DropdownMenu(toExpanded, { toExpanded = false }) {
                         active.filter { it.id != fromId }.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { toId = item.id; toExpanded = false }) }
                     }
-                    OutlinedTextField(amount, { amount = it }, label = { Text("Amount (KSh)") }, singleLine = true)
-                    OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true)
-                    Text("A transfer moves money between accounts. It is not recorded as income or an expense.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val parsed = accountAmount(amount)
-                    if (fromId != toId && parsed != null && parsed > 0L) {
-                        onTransfer(fromId, toId, parsed, System.currentTimeMillis(), note)
-                        showTransfer = false
-                    }
-                }) { Text("Record transfer") }
-            },
-            dismissButton = { TextButton(onClick = { showTransfer = false }) { Text("Cancel") } }
-        )
+                OutlinedTextField(amount, { amount = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Amount (KSh)") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Note (optional)") }, singleLine = true)
+                Text("Transfers don't count as income or expenses.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(onClick = { showTransfer = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    Button(onClick = {
+                        val parsed = accountAmount(amount)
+                        if (fromId != toId && parsed != null && parsed > 0L) {
+                            onTransfer(fromId, toId, parsed, System.currentTimeMillis(), note)
+                            showTransfer = false
+                        }
+                    }, enabled = fromId != toId && accountAmount(amount)?.let { it > 0L } == true,
+                        modifier = Modifier.weight(1f)) { Text("Transfer") }
+                }
+            }
+        }
     }
 
     if (errorMessage != null) {
