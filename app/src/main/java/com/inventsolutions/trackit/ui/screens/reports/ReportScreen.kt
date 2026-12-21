@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import java.io.ByteArrayOutputStream
 import com.inventsolutions.trackit.ui.components.TrackItIcon
+import com.inventsolutions.trackit.ui.components.CategoryIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -786,6 +787,7 @@ fun ReportScreen(
                                         Canvas(Modifier.size(9.dp)) {
                                             drawCircle(chartColors[index % chartColors.size])
                                         }
+                                        CategoryIcon(category.name, size = 21.dp)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(category.name, style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
