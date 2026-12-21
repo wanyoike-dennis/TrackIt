@@ -1045,52 +1045,164 @@ fun AccountsScreen(
         var name by remember { mutableStateOf("") }
         var type by remember { mutableStateOf(FinancialAccount.MPESA) }
         var balance by remember { mutableStateOf("") }
-        var typeExpanded by remember { mutableStateOf(false) }
+        val accountTypes = listOf(
+            FinancialAccount.MPESA,
+            FinancialAccount.BANK,
+            FinancialAccount.CASH,
+            FinancialAccount.OTHER
+        )
+        val parsedBalance = accountAmount(balance)
+        val canAdd = name.isNotBlank() && parsedBalance != null && parsedBalance >= 0L
         ModalBottomSheet(
             onDismissRequest = { showAdd = false },
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Text("Add account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Add a place where you keep money.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Account name") }, singleLine = true)
-                Box {
-                    OutlinedButton(onClick = { typeExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(when (type) {
-                            FinancialAccount.MPESA -> "M-Pesa"
-                            FinancialAccount.BANK -> "Bank"
-                            FinancialAccount.CASH -> "Cash"
-                            else -> "Other"
-                        })
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TrackItIcon(
+                            R.drawable.ic_lucide_wallet,
+                            "Add account",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            size = 25.dp
+                        )
                     }
-                    DropdownMenu(typeExpanded, { typeExpanded = false }) {
-                        listOf(FinancialAccount.MPESA, FinancialAccount.CASH, FinancialAccount.BANK, FinancialAccount.OTHER).forEach { item ->
-                            DropdownMenuItem(text = { Text(when (item) {
-                                FinancialAccount.MPESA -> "M-Pesa"
-                                FinancialAccount.BANK -> "Bank"
-                                FinancialAccount.CASH -> "Cash"
-                                else -> "Other"
-                            }) }, onClick = { type = item; typeExpanded = false })
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Add account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Keep all your money in view.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ACCOUNT TYPE", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    accountTypes.chunked(2).forEach { rowTypes ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowTypes.forEach { item ->
+                                val selected = type == item
+                                val label = when (item) {
+                                    FinancialAccount.MPESA -> "M-Pesa"
+                                    FinancialAccount.BANK -> "Bank"
+                                    FinancialAccount.CASH -> "Cash"
+                                    else -> "Other"
+                                }
+                                Card(
+                                    modifier = Modifier.weight(1f).clickable { type = item },
+                                    shape = RoundedCornerShape(15.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                    )
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        TrackItIcon(
+                                            when (item) {
+                                                FinancialAccount.MPESA -> R.drawable.ic_lucide_wallet
+                                                FinancialAccount.BANK -> R.drawable.ic_lucide_landmark
+                                                FinancialAccount.CASH -> R.drawable.ic_lucide_banknote
+                                                else -> R.drawable.ic_lucide_receipt
+                                            },
+                                            null,
+                                            tint = if (selected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            size = 20.dp
+                                        )
+                                        Text(label, style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                else MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                OutlinedTextField(balance, { balance = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Current balance (KSh)") }, singleLine = true)
-                Text("This becomes the account's opening balance.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                    Button(onClick = {
-                        val parsed = accountAmount(balance)
-                        if (name.isNotBlank() && parsed != null && parsed >= 0L) {
-                            onAddAccount(name, type, parsed)
-                            showAdd = false
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ACCOUNT NAME", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(when (type) {
+                                FinancialAccount.MPESA -> "e.g. Main M-Pesa"
+                                FinancialAccount.BANK -> "e.g. Equity Bank"
+                                FinancialAccount.CASH -> "e.g. Wallet cash"
+                                else -> "e.g. Savings"
+                            })
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("OPENING BALANCE", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = balance,
+                        onValueChange = { balance = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("0.00") },
+                        leadingIcon = {
+                            Text("KSh", style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        supportingText = {
+                            Text("Your balance today becomes the starting point for tracking.")
                         }
-                    }, enabled = name.isNotBlank() && accountAmount(balance)?.let { it >= 0L } == true,
-                        modifier = Modifier.weight(1f)) { Text("Add account") }
+                    )
+                }
+
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { showAdd = false },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            if (canAdd) {
+                                onAddAccount(name.trim(), type, parsedBalance!!)
+                                showAdd = false
+                            }
+                        },
+                        enabled = canAdd,
+                        modifier = Modifier.weight(1.35f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        TrackItIcon(R.drawable.ic_lucide_plus, null, size = 18.dp)
+                        Text("Add account", modifier = Modifier.padding(start = 7.dp))
+                    }
                 }
             }
         }
