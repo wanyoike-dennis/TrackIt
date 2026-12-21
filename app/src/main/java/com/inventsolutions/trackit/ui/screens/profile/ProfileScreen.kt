@@ -1,6 +1,8 @@
 package com.inventsolutions.trackit.ui.screens.profile
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +42,7 @@ import com.inventsolutions.trackit.data.local.ExpenseCategory
 import com.inventsolutions.trackit.data.local.FinancialAccount
 import com.inventsolutions.trackit.data.local.RecurringTransaction
 import com.inventsolutions.trackit.data.local.MoneyTransaction
+import com.inventsolutions.trackit.data.sms.MpesaSmsReceiver
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
 
@@ -71,6 +74,11 @@ fun ProfileScreen(
     smsImportContent: @Composable (onClose: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val smsPermissionGranted = context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+    val smsImportEnabled = remember(context) {
+        context.getSharedPreferences(MpesaSmsReceiver.PREFS, Context.MODE_PRIVATE)
+            .getBoolean(MpesaSmsReceiver.KEY_ENABLED, false)
+    }
     val preferences = remember { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
     var fullName by remember { mutableStateOf(preferences.getString("full_name", "").orEmpty()) }
     var email by remember { mutableStateOf(preferences.getString("email", "").orEmpty()) }
@@ -240,6 +248,7 @@ fun ProfileScreen(
                 subtitle = "Detect M-Pesa and bank messages",
                 icon = { TrackItIcon(R.drawable.ic_lucide_message_square, null, tint = MaterialTheme.colorScheme.primary, size = 18.dp) },
                 expanded = expandedSection == "sms",
+                trailingLabel = if (!smsPermissionGranted) "Permission" else if (smsImportEnabled) "On" else "Off",
                 onClick = { expandedSection = if (expandedSection == "sms") null else "sms" }
             ) {
                 smsImportContent { expandedSection = null }
