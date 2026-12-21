@@ -200,10 +200,17 @@ private fun AccountActivityCard(
         else -> R.drawable.ic_lucide_arrow_up_right
     }
     val movementColor = if (incoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val movementContainer = if (incoming) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.errorContainer
+    val movementContent = if (incoming) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onErrorContainer
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+        )
     ) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
@@ -212,10 +219,10 @@ private fun AccountActivityCard(
         ) {
             Card(
                 shape = CircleShape,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = movementContainer)
             ) {
                 Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
-                    TrackItIcon(icon, null, tint = movementColor, size = 24.dp)
+                    TrackItIcon(icon, null, tint = movementContent, size = 24.dp)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -501,7 +508,7 @@ fun AccountsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
             ) {
                 Column(
@@ -513,13 +520,13 @@ fun AccountsScreen(
                             "AVAILABLE BALANCE",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
                         )
                         Text(
                             if (balancesVisible) accountKes(balances[detailAccount.id] ?: detailAccount.openingBalanceMinor) else "KSh ••••••",
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                     androidx.compose.material3.HorizontalDivider(
@@ -536,17 +543,17 @@ fun AccountsScreen(
                                 detailAccount.name,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
                                 "${detailAccount.typeLabel()} · Opened ${accountDate(detailAccount.openingDateEpochMillis).substringBefore(",")}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
                             )
                             Text(
                                 if (balancesVisible) "Opening balance · ${accountKes(detailAccount.openingBalanceMinor)}" else "Opening balance · ••••••",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
                             )
                         }
                     }
@@ -561,7 +568,7 @@ fun AccountsScreen(
                             latestDetailReconciliation?.let { "Last checked · " + accountDate(it.reconciledAtEpochMillis) }
                                 ?: "Not reconciled yet",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("Check now", style = MaterialTheme.typography.labelMedium,
@@ -592,7 +599,7 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TrackItIcon(R.drawable.ic_lucide_arrow_left_right, null, size = 19.dp,
-                        tint = if (active.size >= 2 && !detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        tint = if (active.size >= 2 && !detailAccount.archived) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
                     Text("Move", style = MaterialTheme.typography.labelMedium,
                         color = if (active.size >= 2 && !detailAccount.archived) MaterialTheme.colorScheme.onSurface
@@ -610,7 +617,7 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp,
-                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
                     Text("Log", style = MaterialTheme.typography.labelMedium,
                         color = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
@@ -625,7 +632,7 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     AccountCheckGlyph(
-                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.onSurface
+                        tint = if (!detailAccount.archived) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                     )
                     Text("Reconcile", style = MaterialTheme.typography.labelMedium,
