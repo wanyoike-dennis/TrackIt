@@ -138,7 +138,8 @@ private fun AccountListCard(
     balance: Long,
     sharePercent: Int,
     balancesVisible: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    showDivider: Boolean = true
 ) {
     val muted = account.archived || balance == 0L
     val displayName = account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
@@ -162,7 +163,9 @@ private fun AccountListCard(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        if (showDivider) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        }
     }
 }
 
@@ -415,13 +418,14 @@ fun AccountsScreen(
                                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    group.forEach { account ->
+                                    group.forEachIndexed { index, account ->
                                         AccountListCard(
                                             account = account,
                                             balance = balances[account.id] ?: account.openingBalanceMinor,
                                             sharePercent = share(account),
                                             balancesVisible = balancesVisible,
-                                            onClick = { selectedAccount = account }
+                                            onClick = { selectedAccount = account },
+                                            showDivider = index < group.lastIndex
                                         )
                                     }
                                 }
