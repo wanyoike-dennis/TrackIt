@@ -1047,7 +1047,10 @@ fun AccountsScreen(
         var type by remember { mutableStateOf(FinancialAccount.MPESA) }
         var balance by remember { mutableStateOf("") }
         var typeExpanded by remember { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { showAdd = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showAdd = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Text("Add account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1101,7 +1104,10 @@ fun AccountsScreen(
         var note by remember { mutableStateOf("") }
         var fromExpanded by remember { mutableStateOf(false) }
         var toExpanded by remember { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { showTransfer = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showTransfer = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Transfer money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
