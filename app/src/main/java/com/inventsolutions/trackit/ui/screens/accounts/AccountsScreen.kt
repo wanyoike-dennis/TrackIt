@@ -1239,9 +1239,7 @@ fun AccountsScreen(
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, size = 19.dp)
-                    Text("Save account", modifier = Modifier.padding(start = 8.dp),
-                        fontWeight = FontWeight.SemiBold)
+                    Text("Save account", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
