@@ -120,10 +120,8 @@ fun TransactionEntryScreen(
     var category by remember { mutableStateOf("") }
     var description by remember(initialDescription) { mutableStateOf(initialDescription) }
     var paymentMethod by remember(initialPaymentMethod) { mutableStateOf(initialPaymentMethod) }
-    var paymentMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var categorySearch by remember { mutableStateOf("") }
-    var allowanceMenuExpanded by remember { mutableStateOf(false) }
     var selectedAllowanceId by remember { mutableStateOf<Long?>(null) }
     var selectedAccountId by remember(accounts) { mutableStateOf(accounts.filter { !it.archived }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
@@ -588,7 +586,7 @@ fun TransactionEntryScreen(
                     val activeAccounts = accounts.filter { !it.archived }
                     val selectedAccount = activeAccounts.firstOrNull { it.id == selectedAccountId }
                     val selectedBalance = selectedAccount?.let { accountBalancesMinor[it.id] ?: it.openingBalanceMinor } ?: 0L
-                    Text("Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (isIncome) "Received in" else "Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     OutlinedButton(
                         onClick = { accountMenuExpanded = true },
                         modifier = Modifier.fillMaxWidth(),
