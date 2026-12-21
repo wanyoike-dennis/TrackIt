@@ -2,6 +2,7 @@ package com.inventsolutions.trackit.ui.screens.transactions
 
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
+import com.inventsolutions.trackit.ui.components.CategoryIcon
 import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -429,10 +430,16 @@ fun TransactionEntryScreen(
                                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
-                                        Text(quickCategory.name, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (quickSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            maxLines = 1)
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            CategoryIcon(quickCategory.name, quickCategory.iconKey, size = 18.dp)
+                                            Text(quickCategory.name, style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (quickSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                maxLines = 1)
+                                        }
                                     }
                                 }
                             }
@@ -490,10 +497,16 @@ fun TransactionEntryScreen(
                                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
-                                        Text(quickCategory.name, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (quickSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            maxLines = 1)
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            CategoryIcon(quickCategory.name, quickCategory.iconKey, size = 18.dp)
+                                            Text(quickCategory.name, style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (quickSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                maxLines = 1)
+                                        }
                                     }
                                 }
                             }
@@ -812,14 +825,7 @@ private fun CategoryPickerBottomSheet(
                                 val budget = budgets.filter { it.category.equals(item.name, true) }.maxByOrNull { it.createdAtEpochMillis }
                                 Row(Modifier.fillMaxWidth().clickable { onSelect(item.name) }.padding(horizontal = 14.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text(when {
-                                        item.name.contains("food", true) || item.name.contains("grocer", true) -> "🍽"
-                                        item.name.contains("transport", true) || item.name.contains("travel", true) -> "🚗"
-                                        item.name.contains("health", true) || item.name.contains("medical", true) -> "✚"
-                                        item.name.contains("home", true) || item.name.contains("rent", true) -> "⌂"
-                                        item.name.contains("data", true) || item.name.contains("airtime", true) -> "⌁"
-                                        else -> "◈"
-                                    }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                    CategoryIcon(item.name, item.iconKey, size = 24.dp)
                                     Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(normalizedTitle(item.name), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                         Text(budget?.let { "Budget: ${formatKes(it.limitMinor)}" } ?: normalizedTitle(parent.name),
