@@ -159,7 +159,7 @@ private fun AccountListCard(
     showDivider: Boolean = true
 ) {
     val muted = account.archived || balance == 0L
-    val displayName = account.name.trim().split(Regex("\\\\s+")).joinToString(" ") { word ->
+    val displayName = account.name.trim().split(Regex("\\s+")).joinToString(" ") { word ->
         when (word.lowercase()) {
             "m-pesa", "mpesa" -> "M-Pesa"
             "i&m" -> "I&M"
@@ -927,6 +927,7 @@ fun AccountsScreen(
         var typeExpanded by remember { mutableStateOf(false) }
         val selectedTypeLabel = when (type) {
             FinancialAccount.MPESA -> "M-Pesa"
+            FinancialAccount.MOBILE_MONEY -> "Mobile money"
             FinancialAccount.BANK -> "Bank"
             FinancialAccount.CASH -> "Cash"
             else -> "Other"
@@ -987,12 +988,14 @@ fun AccountsScreen(
                             DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
                                 listOf(
                                     FinancialAccount.MPESA,
+                                    FinancialAccount.MOBILE_MONEY,
                                     FinancialAccount.BANK,
                                     FinancialAccount.CASH,
                                     FinancialAccount.OTHER
                                 ).forEach { item ->
                                     val label = when (item) {
                                         FinancialAccount.MPESA -> "M-Pesa"
+                                        FinancialAccount.MOBILE_MONEY -> "Mobile money"
                                         FinancialAccount.BANK -> "Bank"
                                         FinancialAccount.CASH -> "Cash"
                                         else -> "Other"
