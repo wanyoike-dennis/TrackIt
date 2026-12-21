@@ -83,6 +83,7 @@ fun TransactionEntryScreen(
     expenseCategories: List<ExpenseCategory>,
     allowances: List<FinancialRecord>,
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     initialAmountMinor: Long? = null,
     initialDescription: String = "",
     initialDateEpochMillis: Long = System.currentTimeMillis(),
@@ -91,6 +92,7 @@ fun TransactionEntryScreen(
     screenSubtitle: String? = null,
     submitButtonLabel: String? = null,
     onBack: () -> Unit,
+    onTypeChange: (String) -> Unit,
     onClearError: () -> Unit,
     onCreateCategory: (name: String, budgetLimitMinor: Long?, budgetType: String) -> Unit,
     onSave: (
@@ -118,7 +120,7 @@ fun TransactionEntryScreen(
     var categorySearch by remember { mutableStateOf("") }
     var allowanceMenuExpanded by remember { mutableStateOf(false) }
     var selectedAllowanceId by remember { mutableStateOf<Long?>(null) }
-    var selectedAccountId by remember { mutableStateOf<Long?>(null) }
+    var selectedAccountId by remember(accounts, accountBalancesMinor) { mutableStateOf(accounts.filter { !it.archived }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var createCategoryDialog by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
@@ -127,6 +129,7 @@ fun TransactionEntryScreen(
     var newBudgetType by remember { mutableStateOf(MonthlyBudget.ONE_TIME) }
     var categoryDialogError by remember { mutableStateOf<String?>(null) }
     var dateEpochMillis by remember(initialDateEpochMillis) { mutableStateOf(initialDateEpochMillis) }
+    var allowanceExpanded by remember { mutableStateOf(false) }
 
     val isIncome = type == MoneyTransaction.INCOME
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
