@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -280,12 +281,13 @@ fun TransactionEntryScreen(
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -320,15 +322,10 @@ fun TransactionEntryScreen(
             }
         }
 
-        Card(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
                 Text(
                     if (isIncome) "INCOME AMOUNT" else "EXPENSE AMOUNT",
                     style = MaterialTheme.typography.labelMedium,
@@ -668,7 +665,7 @@ fun TransactionEntryScreen(
                 }
 
 
-            }
+        }
         }
 
         if (errorMessage != null) {
@@ -682,22 +679,22 @@ fun TransactionEntryScreen(
                     parseMinorUnits(amount) ?: 0L,
                     category,
                     description,
-                    if (isIncome) {
-                        when (accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.type) {
-                            FinancialAccount.BANK -> "Bank"
-                            FinancialAccount.MPESA -> "M-Pesa"
-                            FinancialAccount.CASH -> "Cash"
-                            FinancialAccount.OTHER -> "Other"
-                            else -> paymentMethod
-                        }
-                    } else paymentMethod,
+                    when (accounts.firstOrNull { it.id == selectedAccountId && !it.archived }?.type) {
+                        FinancialAccount.BANK -> "Bank"
+                        FinancialAccount.MPESA, FinancialAccount.MOBILE_MONEY -> "M-Pesa"
+                        FinancialAccount.CASH -> "Cash"
+                        FinancialAccount.OTHER -> "Other"
+                        else -> paymentMethod
+                    },
                     dateEpochMillis,
                     selectedAllowanceId,
                     selectedAccountId
                 )
             },
             enabled = !isSaving && (!isIncome || (accounts.any { !it.archived } && selectedAccountId != null)),
-            modifier = Modifier.fillMaxWidth().height(54.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = if (isIncome) MaterialTheme.colorScheme.primary else Color(0xFFE47B52), contentColor = Color.White)
         ) {
             if (isSaving) {
                 CircularProgressIndicator(
@@ -706,7 +703,7 @@ fun TransactionEntryScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_up_right else R.drawable.ic_lucide_arrow_down_right, null, tint = MaterialTheme.colorScheme.onPrimary); Text(submitButtonLabel ?: ("Save " + if (isIncome) "income" else "expense"))
+                TrackItIcon(if (isIncome) R.drawable.ic_lucide_arrow_down_left else R.drawable.ic_lucide_arrow_up_right, null, tint = Color.White); Text(submitButtonLabel ?: if (isIncome) "Save income" else "Add expense", color = Color.White)
             }
         }
         Text("Your transaction is saved on this device and works offline.",
