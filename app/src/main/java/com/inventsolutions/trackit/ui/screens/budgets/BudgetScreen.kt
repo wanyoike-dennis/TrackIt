@@ -198,7 +198,7 @@ fun BudgetScreen(
                     Text("Choose category", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { categoryMenuExpanded = false; categorySearch = "" }) {
-                        Text("×", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("×", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 OutlinedTextField(
@@ -335,7 +335,7 @@ fun BudgetScreen(
                         )
                     }
                     IconButton(onClick = { closeForm() }) {
-                        Text("×", style = MaterialTheme.typography.headlineMedium,
+                        Text("×", style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
