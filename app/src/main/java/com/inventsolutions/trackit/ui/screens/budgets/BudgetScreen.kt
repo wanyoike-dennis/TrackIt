@@ -74,7 +74,7 @@ private fun formatKes(minor: Long): String {
     return "KSh " + formatter.format(minor / 100.0)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BudgetScreen(
     monthLabel: String,
