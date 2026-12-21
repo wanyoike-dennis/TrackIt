@@ -443,7 +443,7 @@ fun AccountsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                accountKes(balances[detailAccount.id] ?: detailAccount.openingBalanceMinor),
+                                if (balancesVisible) accountKes(balances[detailAccount.id] ?: detailAccount.openingBalanceMinor) else "KSh ••••••",
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -487,7 +487,7 @@ fun AccountsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                "Opening balance · ${accountKes(detailAccount.openingBalanceMinor)}",
+                                if (balancesVisible) "Opening balance · ${accountKes(detailAccount.openingBalanceMinor)}" else "Opening balance · ••••••",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -564,6 +564,15 @@ fun AccountsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                }
+            }
+
+            if (!detailAccount.archived) {
+                OutlinedButton(onClick = {
+                    onArchive(detailAccount)
+                    selectedAccount = null
+                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Text("Archive wallet")
                 }
             }
 
