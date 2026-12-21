@@ -648,7 +648,6 @@ fun AccountsScreen(
             val accountReconciliations = reconciliations.filter {
                 it.accountId == detailAccount.id && it.reconciledAtEpochMillis >= detailAccount.openingDateEpochMillis
             }
-            val latestReconciliation = accountReconciliations.maxByOrNull { it.reconciledAtEpochMillis }
             data class ActivityRow(val time: Long, val title: String, val detail: String, val amount: Long,
                 val incoming: Boolean, val kind: String, val balanceAfter: Long = 0L)
             val activity = buildList {
