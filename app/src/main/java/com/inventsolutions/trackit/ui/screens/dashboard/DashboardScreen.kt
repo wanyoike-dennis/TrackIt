@@ -646,45 +646,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (entryType != null) {
-                TransactionEntryScreen(
-                    type = entryType!!,
-                    isSaving = uiState.isSaving,
-                    errorMessage = uiState.errorMessage,
-                    budgets = uiState.budgets,
-                    transactions = uiState.transactions,
-                    expenseCategories = uiState.expenseCategories,
-                    allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
-                    accounts = uiState.accounts,
-                    accountBalancesMinor = accountBalancesMinor,
-                    onBack = {
-                        entryType = null
-                        viewModel.clearError()
-                    },
-                    onTypeChange = { entryType = it },
-                    onClearError = viewModel::clearError,
-                    onCreateCategory = viewModel::createExpenseCategory,
-                    onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
-                        scope.launch {
-                            val saved = viewModel.addTransaction(
-                                type = type,
-                                amountMinor = amountMinor,
-                                category = category,
-                                description = description,
-                                paymentMethod = paymentMethod,
-                                dateEpochMillis = dateEpochMillis,
-                                allowanceRecordId = allowanceRecordId,
-                                accountId = accountId
-                            )
-                            if (saved) {
-                                entryType = null
-                                noticeMessage = "Transaction saved successfully."
-                                notice = true
-                            }
-                        }
-                    }
-                )
-            } else if (selectedTab == "Activity") {
+            if (selectedTab == "Activity") {
                 Column(Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -2167,5 +2129,57 @@ private fun DashboardDarkPreview() {
             balancesVisible = true,
             onToggleBalances = {}
         )
+    }
+
+    if (entryType != null) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                entryType = null
+                viewModel.clearError()
+            },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle()
+            }
+        ) {
+            TransactionEntryScreen(
+                type = entryType!!,
+                isSaving = uiState.isSaving,
+                errorMessage = uiState.errorMessage,
+                budgets = uiState.budgets,
+                transactions = uiState.transactions,
+                expenseCategories = uiState.expenseCategories,
+                allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
+                accounts = uiState.accounts,
+                accountBalancesMinor = accountBalancesMinor,
+                onBack = {
+                    entryType = null
+                    viewModel.clearError()
+                },
+                onTypeChange = { entryType = it },
+                onClearError = viewModel::clearError,
+                onCreateCategory = viewModel::createExpenseCategory,
+                onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
+                    scope.launch {
+                        val saved = viewModel.addTransaction(
+                            type = type,
+                            amountMinor = amountMinor,
+                            category = category,
+                            description = description,
+                            paymentMethod = paymentMethod,
+                            dateEpochMillis = dateEpochMillis,
+                            allowanceRecordId = allowanceRecordId,
+                            accountId = accountId
+                        )
+                        if (saved) {
+                            entryType = null
+                            noticeMessage = "Transaction saved successfully."
+                            notice = true
+                        }
+                    }
+                }
+            )
+        }
     }
 }
