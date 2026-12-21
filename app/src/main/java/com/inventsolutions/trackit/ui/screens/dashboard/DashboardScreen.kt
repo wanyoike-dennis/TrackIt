@@ -312,6 +312,28 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             dueDate != null && dueDate >= todayStartForReminder(now) && dueDate < reminderWindowEnd
         }
         .sortedBy { it.dueDateEpochMillis }
+    val accountBalancesMinor = uiState.accounts.associate { account ->
+        val transactionMovement = uiState.transactions.filter {
+            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+        }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
+        val transferMovement = uiState.accountTransfers.filter {
+            it.createdAtEpochMillis >= account.openingDateEpochMillis &&
+                (it.fromAccountId == account.id || it.toAccountId == account.id)
+        }.sumOf { if (it.toAccountId == account.id) it.amountMinor else -it.amountMinor }
+        val financialMovement = uiState.financialEntries.filter {
+            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+        }.sumOf {
+            when (it.entryType) {
+                FinancialRecordEntry.CONTRIBUTION, FinancialRecordEntry.REPAYMENT -> -it.amountMinor
+                FinancialRecordEntry.WITHDRAWAL, FinancialRecordEntry.COLLECTION -> it.amountMinor
+                else -> 0L
+            }
+        }
+        val reconciliationMovement = uiState.accountReconciliations.filter {
+            it.accountId == account.id && it.reconciledAtEpochMillis >= account.openingDateEpochMillis
+        }.sumOf { it.adjustmentMinor }
+        account.id to (account.openingBalanceMinor + transactionMovement + transferMovement + financialMovement + reconciliationMovement)
+    }
     val accountBalancesTotal = uiState.accounts.filter { !it.archived }.sumOf { account ->
         val transactionMovement = uiState.transactions.filter {
             it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
@@ -654,10 +676,12 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     expenseCategories = uiState.expenseCategories,
                     allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
                     accounts = uiState.accounts,
+                    accountBalancesMinor = accountBalancesMinor,
                     onBack = {
                         entryType = null
                         viewModel.clearError()
                     },
+                    onTypeChange = { entryType = it },
                     onClearError = viewModel::clearError,
                     onCreateCategory = viewModel::createExpenseCategory,
                     onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
