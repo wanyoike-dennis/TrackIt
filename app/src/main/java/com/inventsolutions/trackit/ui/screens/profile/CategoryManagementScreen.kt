@@ -62,7 +62,20 @@ fun CategoryManagementScreen(
     val inactiveCategories = categories.filter { it.transactionType == selectedType && !it.isActive }
         .sortedBy { it.name.lowercase() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${active.size} active", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("${inactiveCategories.size} hidden", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (selectedType == ExpenseCategory.EXPENSE) "Expense groups" else "Income sources",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(ExpenseCategory.EXPENSE to "Expenses", ExpenseCategory.INCOME to "Income").forEach { (type, label) ->
                 if (selectedType == type) {
@@ -79,22 +92,13 @@ fun CategoryManagementScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Button(onClick = {
-            newName = ""
-            parentId = null
-            showCreate = true
-            onClearError()
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text("Add category")
-        }
-
         if (parents.isEmpty()) {
             Text("No active categories yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         parents.forEach { parent ->
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(13.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,6 +164,14 @@ fun CategoryManagementScreen(
         }
         if (!errorMessage.isNullOrBlank()) {
             Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(onClick = {
+            newName = ""
+            parentId = null
+            showCreate = true
+            onClearError()
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("＋ Add category")
         }
     }
 
