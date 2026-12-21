@@ -438,12 +438,18 @@ fun AccountsScreen(
             }
         }
 
-        if (detailAccount != null) {
+        val detailReconciliations = detailAccount?.let { account ->
+        reconciliations.filter { it.accountId == account.id && it.reconciledAtEpochMillis >= account.openingDateEpochMillis }
+    }.orEmpty()
+    val latestDetailReconciliation = detailReconciliations.maxByOrNull { it.reconciledAtEpochMillis }
+
+    if (detailAccount != null) {
             var accountMenuExpanded by remember(detailAccount.id) { mutableStateOf(false) }
             ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                AccountTypeIcon(detailAccount.type, detailAccount.archived)
                 Column(Modifier.weight(1f)) {
                     Text(detailAccount.name.trim().split(Regex("\\s+")).joinToString(" ") { word -> word.lowercase().replaceFirstChar { it.titlecase(Locale.getDefault()) } }.replace("M-pesa", "M-Pesa"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(detailAccount.typeLabel(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -488,11 +494,7 @@ fun AccountsScreen(
                         }
 
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             if (balancesVisible) "Opening balance · " + accountKes(detailAccount.openingBalanceMinor) else "Opening balance · ••••••",
                             style = MaterialTheme.typography.labelSmall,
@@ -545,10 +547,6 @@ fun AccountsScreen(
             val accountEntries = financialEntries.filter {
                 it.accountId == detailAccount.id && it.createdAtEpochMillis >= detailAccount.openingDateEpochMillis
             }
-            val accountReconciliations = reconciliations.filter {
-                it.accountId == detailAccount.id && it.reconciledAtEpochMillis >= detailAccount.openingDateEpochMillis
-            }
-            val latestReconciliation = accountReconciliations.maxByOrNull { it.reconciledAtEpochMillis }
             data class ActivityRow(val time: Long, val title: String, val detail: String, val amount: Long,
                 val incoming: Boolean, val kind: String, val balanceAfter: Long = 0L)
             val activity = buildList {
