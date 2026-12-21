@@ -617,8 +617,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
             val viewingReports =
                 (selectedTab == "Activity" && activitySection == "Reports") ||
                     (selectedTab == "Budgets" && budgetsSection == "Reports")
-            if (entryType == null && selectedTab != "Budgets" && !viewingReports &&
-                selectedTab in setOf("Home", "Activity", "Accounts")) {
+            if (entryType == null && selectedTab !in setOf("Home", "Budgets") && !viewingReports &&
+                selectedTab in setOf("Activity", "Accounts")) {
                 if (selectedTab == "Activity" && !logFabExtended) {
                     FloatingActionButton(
                         onClick = { showLogOptions = true },
@@ -901,7 +901,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -912,20 +912,20 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     else -> "Good evening"
                                 }
                                 Text(
-                                    if (profileFirstName.isNotBlank()) "$greeting, $profileFirstName" else greeting,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    SimpleDateFormat("EEE, d MMMM · yyyy", Locale.getDefault()).format(Date()),
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (profileFirstName.isNotBlank()) "$greeting, $profileFirstName" else greeting,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text("Your money at a glance", style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                                Spacer(Modifier.height(3.dp))
-                                Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Box(
                                 Modifier.size(46.dp).clip(CircleShape)
@@ -950,7 +950,43 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         )
                     }
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            QuickAction(
+                                symbol = "↗",
+                                title = "Expense",
+                                tint = MaterialTheme.colorScheme.errorContainer,
+                                accent = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                viewModel.clearError()
+                                entryType = MoneyTransaction.EXPENSE
+                            }
+                            QuickAction(
+                                symbol = "↙",
+                                title = "Income",
+                                tint = MaterialTheme.colorScheme.primaryContainer,
+                                accent = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                viewModel.clearError()
+                                entryType = MoneyTransaction.INCOME
+                            }
+                            QuickAction(
+                                symbol = "◷",
+                                title = "Budgets",
+                                tint = MaterialTheme.colorScheme.tertiaryContainer,
+                                accent = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                selectedTab = "Budgets"
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -967,16 +1003,11 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                     shape = RoundedCornerShape(50)
                                 ) {
-                                    Text("7 DAYS", Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    Text("7D", Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                             }
-                            TodayCashFlowSummary(
-                                spent = todaySpent,
-                                income = todayIncome,
-                                balancesVisible = balancesVisible
-                            )
                             if (weeklyCashFlow.any { it.income > 0L || it.spending > 0L }) {
                                 WeeklyCashFlowCard(weeklyCashFlow)
                             } else {
@@ -1529,7 +1560,7 @@ private fun OverviewCard(
 
     Column(
         Modifier.fillMaxWidth().clip(cardShape).background(cardBackground)
-                        .padding(horizontal = 20.dp, vertical = 19.dp)
+                        .padding(horizontal = 18.dp, vertical = 15.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Available balance", color = mutedText,
@@ -1541,7 +1572,7 @@ private fun OverviewCard(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(amountText, Modifier.weight(1f), color = Color.White,
-                style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(
                 Modifier.size(40.dp).clip(CircleShape)
