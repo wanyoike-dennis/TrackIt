@@ -339,51 +339,56 @@ fun BudgetScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
                         )
-                        val quickCategories = listOf(
-                            Triple("Groceries", listOf("Groceries", "Food"), "5000"),
-                            Triple("Transport", listOf("Transport", "Fare"), "3000"),
-                            Triple("Data", listOf("Data", "Airtime", "Internet"), "1500"),
-                            Triple("Utilities", listOf("Utilities", "Electricity", "Water"), "3000"),
-                            Triple("Dining", listOf("Dining", "Restaurants", "Eating out"), "3000"),
-                            Triple("Health", listOf("Health", "Medical", "Healthcare"), "5000")
-                        )
-                        quickCategories.chunked(3).forEach { rowCategories ->
+                        val selectableCategories = availableExpenseCategories
+                            .filter { candidate ->
+                                candidate.parentCategoryId != null ||
+                                    availableExpenseCategories.none { it.parentCategoryId == candidate.id }
+                            }
+                            .sortedBy { it.name.lowercase(Locale.ROOT) }
+                        selectableCategories.chunked(3).forEach { rowCategories ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                rowCategories.forEach { (label, aliases, preset) ->
-                                    val matched = availableExpenseCategories.firstOrNull { candidate ->
-                                        aliases.any { alias -> candidate.name.equals(alias, true) }
-                                    } ?: availableExpenseCategories.firstOrNull { candidate ->
-                                        aliases.any { alias -> candidate.name.contains(alias, true) }
-                                    }
-                                    val selected = matched?.name?.equals(category, true) == true
+                                rowCategories.forEach { existingCategory ->
+                                    val selected = existingCategory.name.equals(category, true)
                                     Surface(
                                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(
-                                            enabled = matched != null && editingBudgetId == null
+                                            enabled = editingBudgetId == null
                                         ) {
-                                            category = matched?.name.orEmpty()
-                                            amount = preset
+                                            category = existingCategory.name
                                             validation = null
                                         },
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                         border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant)
                                     ) {
-                                        Column(
-                                            Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 5.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        Box(
+                                            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                                            Text("KSh $preset", style = MaterialTheme.typography.labelSmall,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                existingCategory.name,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                maxLines = 2
+                                            )
                                         }
                                     }
                                 }
+                                repeat(3 - rowCategories.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
+                        TextButton(
+                            onClick = { categoryMenuExpanded = true },
+                            modifier = Modifier.align(Alignment.End),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Text("All categories")
+                        }
                         if (category.isNotBlank()) {
-                            Text("Selected · $category", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text("Selected · $selectedCategoryPath", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (availableExpenseCategories.isEmpty() && editingBudgetId == null) {
