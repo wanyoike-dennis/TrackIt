@@ -449,10 +449,10 @@ fun AccountsScreen(
                     Text(detailAccount.typeLabel(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
-                    IconButton(onClick = { accountMenuExpanded = true }) { TrackItIcon(R.drawable.ic_lucide_more_vertical, null, size = 22.dp) }
+                    IconButton(onClick = { accountMenuExpanded = true }) { Text("⋮", style = MaterialTheme.typography.headlineSmall) }
                     DropdownMenu(accountMenuExpanded, { accountMenuExpanded = false }) {
                         DropdownMenuItem(text = { Text("Edit account") }, leadingIcon = { TrackItIcon(R.drawable.ic_lucide_edit, null, size = 18.dp) }, onClick = { accountMenuExpanded = false; editingAccount = detailAccount })
-                        if (!detailAccount.archived) DropdownMenuItem(text = { Text("Archive account") }, leadingIcon = { TrackItIcon(R.drawable.ic_lucide_archive, null, size = 18.dp) }, onClick = { accountMenuExpanded = false; onArchive(detailAccount); selectedAccount = null })
+                        if (!detailAccount.archived) DropdownMenuItem(text = { Text("Archive account") }, onClick = { accountMenuExpanded = false; onArchive(detailAccount); selectedAccount = null })
                     }
                 }
             }
@@ -493,26 +493,24 @@ fun AccountsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AccountTypeIcon(detailAccount.type, detailAccount.archived)
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                detailAccount.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "${detailAccount.typeLabel()} · Opened ${accountDate(detailAccount.openingDateEpochMillis).substringBefore(",")}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                if (balancesVisible) "Opening balance · ${accountKes(detailAccount.openingBalanceMinor)}" else "Opening balance · ••••••",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Text(
+                            if (balancesVisible) "Opening balance · " + accountKes(detailAccount.openingBalanceMinor) else "Opening balance · ••••••",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Card(onClick = { if (!detailAccount.archived) showReconcile = true }, enabled = !detailAccount.archived,
+                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                val verified = latestDetailReconciliation != null
+                                Text(if (verified) "Verified · " + accountDate(latestDetailReconciliation!!.reconciledAtEpochMillis) else "Not reconciled yet",
+                                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                                    color = if (verified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Check now ›", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
-                    }
                 }
             }
 
