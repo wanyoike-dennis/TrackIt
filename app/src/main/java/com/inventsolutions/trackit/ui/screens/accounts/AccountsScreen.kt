@@ -371,7 +371,7 @@ fun AccountsScreen(
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val mpesa = active.filter { it.type == FinancialAccount.MPESA }
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
-                    val otherWallets = active.filter { it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA }
+                    val otherAccounts = active.filter { it.type != FinancialAccount.BANK && it.type != FinancialAccount.MPESA }
                         .sortedByDescending { balances[it.id] ?: it.openingBalanceMinor }
                     val totalPositive = active.sumOf { (balances[it.id] ?: it.openingBalanceMinor).coerceAtLeast(0L) }
                     fun share(account: FinancialAccount): Int {
@@ -414,7 +414,7 @@ fun AccountsScreen(
                     }
                     addGroup("Banks", banks)
                     addGroup("M-Pesa", mpesa)
-                    addGroup("Other accounts", otherWallets)
+                    addGroup("Other accounts", otherAccounts)
                     if (archived.isNotEmpty()) {
                         item {
                             Text(
