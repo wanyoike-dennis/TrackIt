@@ -377,7 +377,14 @@ fun TransactionEntryScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Category") },
                         placeholder = { Text("e.g. Side hustle, Salary") },
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        )
                     )
                     Text("Quick categories", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -638,7 +645,14 @@ fun TransactionEntryScreen(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Description (optional)") },
                     placeholder = { Text("What was this for?") },
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    )
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
