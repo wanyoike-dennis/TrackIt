@@ -93,6 +93,7 @@ fun FinancialPlansScreen(
     var debtFilter by remember { mutableStateOf("All") }
     var debtSearch by remember { mutableStateOf("") }
     var showFulizaSetup by remember { mutableStateOf(false) }
+    var showSettledDebts by remember { mutableStateOf(false) }
 
     val debtsOwedToMe = records.filter { it.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE) }
     val debtsIOwe = records.filter { it.type == FinancialRecord.DEBT_I_OWE }
@@ -117,9 +118,13 @@ fun FinancialPlansScreen(
     val savedTotal = (savings + savingsAccounts).sumOf { it.currentMinor }
     val savingsTarget = savings.sumOf { it.targetMinor }
     val savingsProgress = if (savingsTarget > 0L) (savings.sumOf { it.currentMinor }.toFloat() / savingsTarget).coerceIn(0f, 1f) else 0f
-    val owedToMe = debtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
-    val iOwe = debtsIOwe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) } + fulizaOutstanding
-    val debtsToRepayCount = debtsIOwe.size + (if (fulizaFacility != null) 1 else 0)
+    val activeDebtsOwedToMe = debtsOwedToMe.filter { it.targetMinor > it.currentMinor }
+    val activeDebtsIOwe = debtsIOwe.filter { it.targetMinor > it.currentMinor }
+    val owedToMe = activeDebtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+    val iOwe = activeDebtsIOwe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) } + fulizaOutstanding
+    val debtsToCollectCount = activeDebtsOwedToMe.size
+    val debtsToRepayCount = activeDebtsIOwe.size + if (fulizaOutstanding > 0L) 1 else 0
+    val netDebt = iOwe - owedToMe
     val allowanceLeft = allowances.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
 
     LazyColumn(
@@ -128,11 +133,15 @@ fun FinancialPlansScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(
-                "Money",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBackToHome, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+                    Text("‹", fontSize = 27.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Back", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text("Money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
         }
 
         item {
@@ -157,7 +166,7 @@ fun FinancialPlansScreen(
                             )
                             Text(
                                 when (section) {
-                                    FinanceSection.DEBTS -> financeKes(iOwe)
+                                    FinanceSection.DEBTS -> financeKes(kotlin.math.abs(netDebt))
                                     FinanceSection.SAVINGS -> financeKes(savedTotal)
                                     FinanceSection.ALLOWANCE -> financeKes(allowances.sumOf { it.currentMinor })
                                 },
@@ -167,7 +176,11 @@ fun FinancialPlansScreen(
                             )
                             Text(
                                 when (section) {
-                                    FinanceSection.DEBTS -> "Still to repay · excludes money owed to you"
+                                    FinanceSection.DEBTS -> when {
+                                        netDebt > 0L -> "Net debt · you owe"
+                                        netDebt < 0L -> "Net position · you are owed"
+                                        else -> "Net position · balanced"
+                                    }
                                     FinanceSection.SAVINGS -> "Across ${savings.size + savingsAccounts.size} savings spaces"
                                     FinanceSection.ALLOWANCE -> "Spent across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
                                 },
@@ -210,14 +223,14 @@ fun FinancialPlansScreen(
                                 modifier = Modifier.weight(1f),
                                 label = "Owed to you",
                                 value = financeKes(owedToMe),
-                                hint = "${debtsOwedToMe.size} ${if (debtsOwedToMe.size == 1) "debt" else "debts"} to collect",
+                                hint = "$debtsToCollectCount to collect",
                                 valueColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             HeroMetric(
                                 modifier = Modifier.weight(1f),
                                 label = "You owe",
                                 value = financeKes(iOwe),
-                                hint = "$debtsToRepayCount ${if (debtsToRepayCount == 1) "debt" else "debts"} to repay",
+                                hint = "$debtsToRepayCount to repay",
                                 valueColor = MaterialTheme.colorScheme.error
                             )
                         }
@@ -306,13 +319,9 @@ fun FinancialPlansScreen(
                                 Text("Overdraft facility", style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold)
                             }
-                            Text("↗", color = MaterialTheme.colorScheme.error, fontSize = 24.sp)
+                            Text("OVERDRAFT · NOT CASH", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                         }
-                        Text(
-                            "Credit is not cash, income, savings or available account money.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         if (fulizaFacility == null) {
                             Text("Set your assigned Fuliza limit to start tracking borrowing and repayments.",
                                 style = MaterialTheme.typography.bodyMedium)
@@ -346,21 +355,17 @@ fun FinancialPlansScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Unused credit limit · not cash", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(if (limit > 0L) financeKes(availableLimit) else "Set limit",
+                                Text(financeKes(availableLimit),
                                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary)
+                                    color = MaterialTheme.colorScheme.onSurface)
                             }
                             if (fulizaOutstanding > limit && limit > 0L) {
                                 Text("Outstanding debt is above the saved credit limit.",
                                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { editRecord = fulizaFacility }, modifier = Modifier.weight(1f)) {
-                                    Text(if (limit > 0L) "Edit facility" else "Set credit limit")
-                                }
-                                OutlinedButton(onClick = { historyRecord = fulizaFacility }, modifier = Modifier.weight(1f)) {
-                                    Text("Activity history")
-                                }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { editRecord = fulizaFacility }) { Text("Set limit") }
+                                TextButton(onClick = { historyRecord = fulizaFacility }) { Text("Activity") }
                             }
                         }
                     }
@@ -1217,7 +1222,7 @@ private fun DebtRecordRow(
         (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val isOwedToMe = record.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE)
     val isClientReceivable = record.type == FinancialRecord.CLIENT_RECEIVABLE
-    val accent = if (isOwedToMe) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val accent = if (isOwedToMe) Color(0xFF16865B) else MaterialTheme.colorScheme.error
     val isSettled = remaining == 0L
 
     Card(
