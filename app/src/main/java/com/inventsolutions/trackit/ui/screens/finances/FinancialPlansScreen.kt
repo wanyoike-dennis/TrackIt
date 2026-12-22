@@ -840,22 +840,47 @@ fun FinancialPlansScreen(
                         }
                     }
                     if (section == FinanceSection.SAVINGS) {
-                        OutlinedTextField(
-                            value = savingsCategory,
-                            onValueChange = { savingsCategory = it },
-                            label = { Text("Savings category") },
-                            supportingText = { Text("Examples: Emergency, goal-based, bills, long-term, business, lifestyle or general.") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        ,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                            )
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("SAVINGS CATEGORY", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf(
+                                    FinancialRecord.SAVINGS_EMERGENCY,
+                                    FinancialRecord.SAVINGS_GOAL_BASED,
+                                    FinancialRecord.SAVINGS_UPCOMING_EXPENSES,
+                                    FinancialRecord.SAVINGS_LONG_TERM,
+                                    FinancialRecord.SAVINGS_BUSINESS,
+                                    FinancialRecord.SAVINGS_LIFESTYLE,
+                                    FinancialRecord.SAVINGS_GENERAL
+                                ).forEach { category ->
+                                    val selected = savingsCategory == category
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable { savingsCategory = category },
+                                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            when (category) {
+                                                FinancialRecord.SAVINGS_EMERGENCY -> "Emergency"
+                                                FinancialRecord.SAVINGS_GOAL_BASED -> "Goal-based"
+                                                FinancialRecord.SAVINGS_UPCOMING_EXPENSES -> "Bills"
+                                                FinancialRecord.SAVINGS_LONG_TERM -> "Long-term"
+                                                FinancialRecord.SAVINGS_BUSINESS -> "Business"
+                                                FinancialRecord.SAVINGS_LIFESTYLE -> "Lifestyle"
+                                                else -> "General"
+                                            },
+                                            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         Text("Contribution plan", style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
