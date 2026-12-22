@@ -812,14 +812,14 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         val state = _uiState.value
         val account = state.accounts.firstOrNull { it.id == accountId } ?: return null
         val transactionMovement = state.transactions.filter {
-            it.accountId == accountId && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            it.accountId == accountId && it.dateEpochMillis >= account.openingDateEpochMillis
         }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
         val transferMovement = state.accountTransfers.filter {
-            it.createdAtEpochMillis >= account.openingDateEpochMillis &&
+            it.dateEpochMillis >= account.openingDateEpochMillis &&
                 (it.fromAccountId == accountId || it.toAccountId == accountId)
         }.sumOf { if (it.toAccountId == accountId) it.amountMinor else -it.amountMinor }
         val entryMovement = state.financialEntries.filter {
-            it.accountId == accountId && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            it.accountId == accountId && it.dateEpochMillis >= account.openingDateEpochMillis
         }.sumOf {
             when (it.entryType) {
                 FinancialRecordEntry.CONTRIBUTION, FinancialRecordEntry.REPAYMENT -> -it.amountMinor
