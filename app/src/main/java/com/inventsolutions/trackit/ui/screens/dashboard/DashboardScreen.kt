@@ -111,8 +111,8 @@ private fun formatKes(amountMinor: Long): String {
     }
 }
 
-private fun formatTransactionDate(epochMillis: Long): String =
-    SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(epochMillis))
+private fun formatTransactionDateTime(epochMillis: Long): String =
+    SimpleDateFormat("d MMM · h:mm a", Locale.getDefault()).format(Date(epochMillis))
 
 private fun todayStartForReminder(source: Calendar): Long =
     (source.clone() as Calendar).apply {
@@ -478,7 +478,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         val income = transaction.type == MoneyTransaction.INCOME
         ActivityItem(
             title = transaction.description.ifBlank { transaction.category },
-            category = "${transaction.category} · ${formatTransactionDate(transaction.dateEpochMillis)}",
+            category = "${transaction.category} · ${formatTransactionDateTime(transaction.dateEpochMillis)}",
             amount = (if (income) "+ " else "− ") + formatKes(transaction.amountMinor).removePrefix("KSh "),
             income = income
         )
@@ -2127,23 +2127,18 @@ private fun MiniBudget(
 
 @Composable
 private fun ActivityRow(item: ActivityItem) {
-    val tint = if (item.income) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
-    val accent = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint),
-            contentAlignment = Alignment.Center) {
-            Text(if (item.income) "↗" else "↓", color = accent, fontSize = 20.sp,
-                fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(3.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.category, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(8.dp))
         Text(item.amount, style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
