@@ -87,6 +87,15 @@ class MpesaSmsParserTest {
     }
 
     @Test
+    fun normalMpesaConfirmationIsNotParsedAsFulizaDebt() {
+        val message = "UKAMF0YJDM Confirmed. Ksh120.00 paid to KIDERO SHOP. " +
+            "on 10/11/26 at 7:58 AM. New M-PESA balance is Ksh0.00."
+
+        assertNotNull(MpesaSmsParser.parse(message, kenyaTime))
+        assertNull(FulizaSmsParser.parse(message, timeZone = kenyaTime))
+    }
+
+    @Test
     fun rejectsMessagesWithoutSupportedConfirmationFormat() {
         assertNull(MpesaSmsParser.parse("Your M-PESA balance is Ksh500.00", kenyaTime))
     }
