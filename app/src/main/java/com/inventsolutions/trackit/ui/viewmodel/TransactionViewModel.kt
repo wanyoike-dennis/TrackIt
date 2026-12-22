@@ -315,35 +315,48 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                 database.withTransaction {
                     val current = recurringTransactionDao.getById(item.id)
                     if (current == null || !current.active || current.nextRunEpochMillis > now) return@withTransaction
-                    val occurrenceDate = current.nextRunEpochMillis
-                    val nextRun = java.util.Calendar.getInstance().apply {
-                        timeInMillis = occurrenceDate
-                        do {
-                            add(
-                                java.util.Calendar.DAY_OF_MONTH,
-                                when (item.frequency) { RecurringTransaction.WEEKLY -> 7; RecurringTransaction.BIWEEKLY -> 14; else -> 0 }
+                    var occurrenceDate = current.nextRunEpochMillis
+                    while (occurrenceDate <= now) {
+                        database.transactionDao().insert(
+                            MoneyTransaction(
+                                type = current.type,
+                                amountMinor = current.amountMinor,
+                                category = current.category,
+                                description = listOf(current.title, current.description)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" — "),
+                                paymentMethod = current.paymentMethod,
+                                dateEpochMillis = occurrenceDate,
+                                accountId = current.accountId,
+                                categoryId = current.categoryId
                             )
-                            if (item.frequency == RecurringTransaction.MONTHLY) {
-                                val targetDay = get(java.util.Calendar.DAY_OF_MONTH)
-                                set(java.util.Calendar.DAY_OF_MONTH, 1)
-                                add(java.util.Calendar.MONTH, 1)
-                                set(java.util.Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
-                            }
-                        } while (timeInMillis <= now)
-                    }.timeInMillis
-                    database.transactionDao().insert(
-                        MoneyTransaction(
-                            type = item.type,
-                            amountMinor = item.amountMinor,
-                            category = item.category,
-                            description = listOf(item.title, item.description).filter { it.isNotBlank() }.joinToString(" — "),
-                            paymentMethod = item.paymentMethod,
-                            dateEpochMillis = occurrenceDate,
-                            accountId = item.accountId,
-                            categoryId = item.categoryId
                         )
-                    )
-                    recurringTransactionDao.update(current.copy(nextRunEpochMillis = nextRun))
+
+                        val nextOccurrence = java.util.Calendar.getInstance().apply {
+                            timeInMillis = occurrenceDate
+                            when (current.frequency) {
+                                RecurringTransaction.WEEKLY ->
+                                    add(java.util.Calendar.DAY_OF_MONTH, 7)
+                                RecurringTransaction.BIWEEKLY ->
+                                    add(java.util.Calendar.DAY_OF_MONTH, 14)
+                                RecurringTransaction.MONTHLY -> {
+                                    val scheduledDay = get(java.util.Calendar.DAY_OF_MONTH)
+                                    set(java.util.Calendar.DAY_OF_MONTH, 1)
+                                    add(java.util.Calendar.MONTH, 1)
+                                    set(
+                                        java.util.Calendar.DAY_OF_MONTH,
+                                        scheduledDay.coerceAtMost(getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
+                                    )
+                                }
+                            }
+                        }.timeInMillis
+
+                        check(nextOccurrence > occurrenceDate) {
+                            "Recurring schedule did not advance for ${current.id}."
+                        }
+                        occurrenceDate = nextOccurrence
+                    }
+                    recurringTransactionDao.update(current.copy(nextRunEpochMillis = occurrenceDate))
                 }
             }
         }
