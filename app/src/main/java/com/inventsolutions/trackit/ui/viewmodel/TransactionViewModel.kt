@@ -812,7 +812,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         val state = _uiState.value
         val account = state.accounts.firstOrNull { it.id == accountId } ?: return null
         val transactionMovement = state.transactions.filter {
-            it.accountId == accountId && it.dateEpochMillis >= account.openingDateEpochMillis
+            it.accountId == accountId && it.createdAtEpochMillis >= account.openingDateEpochMillis
         }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
         val transferMovement = state.accountTransfers.filter {
             it.dateEpochMillis >= account.openingDateEpochMillis &&
