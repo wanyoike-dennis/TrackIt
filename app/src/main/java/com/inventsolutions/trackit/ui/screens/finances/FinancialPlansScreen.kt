@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1149,6 +1150,7 @@ private fun AccountMovementSelector(
 private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
+            .shadow(if (selected) 2.dp else 0.dp, RoundedCornerShape(11.dp))
             .clip(RoundedCornerShape(11.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.surface
