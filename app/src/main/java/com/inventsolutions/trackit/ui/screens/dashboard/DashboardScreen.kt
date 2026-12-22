@@ -687,6 +687,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         InlineSectionTabs(
                             selected = activitySection,
                             options = listOf("Activity", "Review", "Reports"),
+                            badges = mapOf("Review" to pendingSmsTransactions.size),
                             onSelected = { activitySection = it }
                         )
                     }
@@ -2089,6 +2090,7 @@ private fun SectionSegmentedTabs(
 private fun InlineSectionTabs(
     selected: String,
     options: List<String>,
+    badges: Map<String, Int> = emptyMap(),
     onSelected: (String) -> Unit
 ) {
     Surface(
@@ -2111,13 +2113,32 @@ private fun InlineSectionTabs(
                         .padding(horizontal = 11.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = option,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val count = badges[option] ?: 0
+                        if (count > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (active) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.14f)
+                                    else MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Text(
+                                    count.toString(),
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+                                        else MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
