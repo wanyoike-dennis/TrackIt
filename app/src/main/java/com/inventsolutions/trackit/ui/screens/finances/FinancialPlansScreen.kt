@@ -440,20 +440,32 @@ fun FinancialPlansScreen(
                 }
                 if (settledDebts.isNotEmpty()) {
                     item {
-                        Text("SETTLED", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { showSettledDebts = !showSettledDebts }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Settled (${settledDebts.size})", modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                            Text(if (showSettledDebts) "⌃" else "⌄",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    items(settledDebts, key = { "debt-${it.id}" }) { record ->
-                        DebtRecordRow(
-                            record = record,
-                            isSettledStyle = true,
-                            onOpen = { historyRecord = record },
-                            onProgress = { progressRecord = record },
-                            onEdit = { editRecord = record },
-                            onHistory = { historyRecord = record },
-                            onDelete = { deleteRecord = record }
-                        )
+                    if (showSettledDebts) {
+                        items(settledDebts, key = { "debt-${it.id}" }) { record ->
+                            DebtRecordRow(
+                                record = record,
+                                isSettledStyle = true,
+                                onOpen = { historyRecord = record },
+                                onProgress = { progressRecord = record },
+                                onEdit = { editRecord = record },
+                                onHistory = { historyRecord = record },
+                                onDelete = { deleteRecord = record }
+                            )
+                        }
                     }
                 }
             }
