@@ -428,8 +428,15 @@ fun FinancialPlansScreen(
                             letterSpacing = 1.sp)
                     }
                     items(activeDebts, key = { "debt-${it.id}" }) { record ->
+                        val counterpart = (if (record.type == FinancialRecord.DEBT_I_OWE) debtsOwedToMe else debtsIOwe)
+                            .firstOrNull { it.title.equals(record.title, ignoreCase = true) && it.targetMinor > it.currentMinor }
+                        val thisRemaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
+                        val otherRemaining = counterpart?.let { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+                        val offsetLabel = if (otherRemaining != null && otherRemaining == thisRemaining)
+                            "Net KSh 0 with ${record.title}" else null
                         DebtRecordRow(
                             record = record,
+                            netOffsetLabel = offsetLabel,
                             onOpen = { historyRecord = record },
                             onProgress = { progressRecord = record },
                             onEdit = { editRecord = record },
@@ -1222,6 +1229,7 @@ private fun EmptyFinanceRecordsCard(
 private fun DebtRecordRow(
     record: FinancialRecord,
     isSettledStyle: Boolean = false,
+    netOffsetLabel: String? = null,
     onOpen: () -> Unit,
     onProgress: () -> Unit,
     onEdit: () -> Unit,
@@ -1289,6 +1297,12 @@ private fun DebtRecordRow(
                             onClick = { menuExpanded = false; onDelete() })
                     }
                 }
+            }
+            if (netOffsetLabel != null) {
+                Text(netOffsetLabel, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 4.dp))
             }
             LinearProgressIndicator(
                 progress = { progress },
