@@ -148,14 +148,32 @@ fun FinancialPlansScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBackToHome, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-                    Text("‹", fontSize = 27.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Back", style = MaterialTheme.typography.labelLarge)
-                }
-                Spacer(Modifier.width(10.dp))
-                Text("Money", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            TextButton(
+                onClick = onBackToHome,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+            ) {
+                Text("‹", fontSize = 27.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(4.dp))
+                Text("Back", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Money",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                FinanceInlineTabs(
+                    selected = section,
+                    onSelected = { section = it }
+                )
             }
         }
 
@@ -280,20 +298,6 @@ fun FinancialPlansScreen(
                         )
                     }
                 }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FinanceTab("Debts", R.drawable.ic_lucide_repeat, section == FinanceSection.DEBTS, Modifier.weight(1f)) { section = FinanceSection.DEBTS }
-                FinanceTab("Savings", R.drawable.ic_lucide_piggy_bank, section == FinanceSection.SAVINGS, Modifier.weight(1f)) { section = FinanceSection.SAVINGS }
-                FinanceTab("Allowance", R.drawable.ic_lucide_banknote, section == FinanceSection.ALLOWANCE, Modifier.weight(1f)) { section = FinanceSection.ALLOWANCE }
             }
         }
 
@@ -1212,6 +1216,48 @@ private fun AccountMovementSelector(
                             onSelect(account.id)
                             expanded = false
                         }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinanceInlineTabs(
+    selected: FinanceSection,
+    onSelected: (FinanceSection) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(13.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            listOf(
+                FinanceSection.DEBTS to "Debts",
+                FinanceSection.SAVINGS to "Savings",
+                FinanceSection.ALLOWANCE to "Allowance"
+            ).forEach { (section, label) ->
+                val active = selected == section
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent
+                        )
+                        .clickable { onSelected(section) }
+                        .padding(horizontal = 9.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
