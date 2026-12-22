@@ -700,11 +700,23 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                 }
             } else if (selectedTab == "Budgets") {
                 Column(Modifier.fillMaxSize()) {
-                    SectionSegmentedTabs(
-                        selected = budgetsSection,
-                        options = listOf("Envelopes", "Goals"),
-                        onSelected = { budgetsSection = it }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Budgets",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        InlineSectionTabs(
+                            selected = budgetsSection,
+                            options = listOf("Envelopes", "Goals"),
+                            onSelected = { budgetsSection = it }
+                        )
+                    }
                     Box(Modifier.weight(1f)) {
                             BudgetScreen(
                                 monthLabel = monthLabel,
