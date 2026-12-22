@@ -314,10 +314,10 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         .sortedBy { it.dueDateEpochMillis }
     val accountBalancesMinor = uiState.accounts.associate { account ->
         val transactionMovement = uiState.transactions.filter {
-            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            it.accountId == account.id && it.dateEpochMillis >= account.openingDateEpochMillis
         }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
         val transferMovement = uiState.accountTransfers.filter {
-            it.createdAtEpochMillis >= account.openingDateEpochMillis &&
+            it.dateEpochMillis >= account.openingDateEpochMillis &&
                 (it.fromAccountId == account.id || it.toAccountId == account.id)
         }.sumOf { if (it.toAccountId == account.id) it.amountMinor else -it.amountMinor }
         val financialMovement = uiState.financialEntries.filter {
