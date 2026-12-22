@@ -59,6 +59,7 @@ fun MpesaSmsSettingsScreen(
     expenseCategories: List<ExpenseCategory>,
     allowances: List<FinancialRecord>,
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     isSaving: Boolean,
     errorMessage: String?,
     onClearError: () -> Unit,
@@ -95,14 +96,6 @@ fun MpesaSmsSettingsScreen(
     }
 
     val selectedPending = pending.firstOrNull { it.id == selectedPendingId }
-    val reviewAccountBalancesMinor = remember(accounts, transactions) {
-        accounts.associate { account ->
-            val transactionMovement = transactions.filter {
-                it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
-            }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
-            account.id to (account.openingBalanceMinor + transactionMovement)
-        }
-    }
     if (selectedPending != null) {
         var treatAsTransfer by remember(selectedPending.id) { mutableStateOf(selectedPending.isAccountTransfer) }
         var reviewType by remember(selectedPending.id) {
@@ -112,6 +105,7 @@ fun MpesaSmsSettingsScreen(
             BankTransferReviewScreen(
                 pending = selectedPending,
                 accounts = accounts,
+                accountBalancesMinor = accountBalancesMinor,
                 isSaving = isSaving,
                 errorMessage = errorMessage,
                 onClearError = onClearError,
@@ -130,7 +124,7 @@ fun MpesaSmsSettingsScreen(
             expenseCategories = expenseCategories,
             allowances = allowances,
             accounts = accounts,
-            accountBalancesMinor = reviewAccountBalancesMinor,
+            accountBalancesMinor = accountBalancesMinor,
             initialAmountMinor = selectedPending.amountMinor,
             initialDescription = selectedPending.description,
             initialDateEpochMillis = selectedPending.dateEpochMillis,
@@ -242,6 +236,7 @@ fun MpesaSmsSettingsScreen(
 private fun BankTransferReviewScreen(
     pending: PendingMpesaTransaction,
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     isSaving: Boolean,
     errorMessage: String?,
     onClearError: () -> Unit,
@@ -250,9 +245,12 @@ private fun BankTransferReviewScreen(
     onDismiss: () -> Unit
 ) {
     val activeAccounts = accounts.filter { !it.archived }
+    val fundedSourceAccounts = activeAccounts.filter {
+        (accountBalancesMinor[it.id] ?: it.openingBalanceMinor) > 0L
+    }
     var amount by remember(pending.id) { mutableStateOf("%.2f".format(Locale.ROOT, pending.amountMinor / 100.0)) }
     var fromId by remember(pending.id, accounts) {
-        mutableStateOf(activeAccounts.firstOrNull { it.type == FinancialAccount.BANK }?.id ?: activeAccounts.firstOrNull()?.id ?: 0L)
+        mutableStateOf(fundedSourceAccounts.firstOrNull { it.type == FinancialAccount.BANK }?.id ?: fundedSourceAccounts.firstOrNull()?.id ?: 0L)
     }
     var toId by remember(pending.id, accounts) {
         mutableStateOf(activeAccounts.firstOrNull { it.type == (pending.transferDestinationType ?: FinancialAccount.MPESA) && it.id != fromId }?.id
@@ -275,8 +273,8 @@ private fun BankTransferReviewScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (activeAccounts.size < 2) {
-            Text("Add at least two active accounts (for example, your bank and M-Pesa/T-Kash) before approving this transfer.",
+        if (activeAccounts.size < 2 || fundedSourceAccounts.isEmpty()) {
+            Text(if (activeAccounts.size < 2) "Add at least two active accounts (for example, your bank and M-Pesa/T-Kash) before approving this transfer." else "A transfer needs a source account with a positive balance.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         OutlinedTextField(
@@ -292,7 +290,7 @@ private fun BankTransferReviewScreen(
                 Text(activeAccounts.firstOrNull { it.id == fromId }?.name ?: "Select source account")
             }
             DropdownMenu(expanded = fromExpanded, onDismissRequest = { fromExpanded = false }) {
-                activeAccounts.forEach { account ->
+                fundedSourceAccounts.forEach { account ->
                     DropdownMenuItem(text = { Text(account.name) }, onClick = {
                         fromId = account.id
                         if (toId == account.id) toId = activeAccounts.firstOrNull { it.id != account.id }?.id ?: 0L
@@ -325,7 +323,8 @@ private fun BankTransferReviewScreen(
             OutlinedButton(onClick = onClearError) { Text("Dismiss message") }
         }
         Button(
-            enabled = !isSaving && fromId != 0L && toId != 0L && fromId != toId,
+            enabled = !isSaving && fromId != 0L && toId != 0L && fromId != toId &&
+                (accountBalancesMinor[fromId] ?: 0L) > 0L,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 val minor = runCatching {
