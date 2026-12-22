@@ -14,7 +14,8 @@ data class ParsedFulizaEvent(
     val dueDateEpochMillis: Long? = null,
     val dueDateLabel: String? = null,
     val receivedAtEpochMillis: Long,
-    val availableLimitMinor: Long? = null
+    val availableLimitMinor: Long? = null,
+    val totalOutstandingMinor: Long? = null
 )
 
 object FulizaSmsParser {
@@ -26,6 +27,7 @@ object FulizaSmsParser {
     private val borrowingAmount = Regex("""Fuliza\s+M-PESA\s+amount\s+is\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val accessFee = Regex("""Access\s+Fee\s+charged\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val dueDate = Regex("""\bdue\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})""", RegexOption.IGNORE_CASE)
+    private val totalOutstanding = Regex("""Total\s+Fuliza\s+M-PESA\s+outstanding\s+amount\s+is\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val repayment = Regex("""Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s+from\s+your\s+M-PESA\s+has\s+been\s+used\s+to\s+(?:partially\s+)?pay\s+your\s+outstanding\s+Fuliza\s+M-PESA""", RegexOption.IGNORE_CASE)
     private val availableLimit = Regex("""available\s+Fuliza(?:\s+M-PESA)?\s+limit\s+is\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
 
@@ -38,6 +40,7 @@ object FulizaSmsParser {
             .replace(Regex("""\s+"""), " ").trim()
         val ref = reference.find(normalized)?.groupValues?.getOrNull(1)?.uppercase(Locale.ROOT) ?: return null
         val availableMinor = availableLimit.find(normalized)?.groupValues?.getOrNull(1)?.let(::toMinor)
+        val outstandingMinor = totalOutstanding.find(normalized)?.groupValues?.getOrNull(1)?.let(::toMinor)
 
         val repaymentMatch = repayment.find(normalized)
         if (repaymentMatch != null) {
@@ -48,7 +51,8 @@ object FulizaSmsParser {
                 kind = REPAYMENT,
                 amountMinor = amount,
                 receivedAtEpochMillis = receivedAtEpochMillis,
-                availableLimitMinor = availableMinor
+                availableLimitMinor = availableMinor,
+                totalOutstandingMinor = outstandingMinor
             )
         }
 
@@ -68,7 +72,8 @@ object FulizaSmsParser {
                 dueDateEpochMillis = dueEpoch,
                 dueDateLabel = dueLabel,
                 receivedAtEpochMillis = receivedAtEpochMillis,
-                availableLimitMinor = availableMinor
+                availableLimitMinor = availableMinor,
+                totalOutstandingMinor = outstandingMinor
             )
         }
 
