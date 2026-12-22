@@ -82,6 +82,7 @@ fun FinancialPlansScreen(
     entries: List<FinancialRecordEntry>,
     transactions: List<MoneyTransaction>,
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     errorMessage: String?,
     onBackToHome: () -> Unit,
     onAdd: (type: String, title: String, targetMinor: Long, dueDateEpochMillis: Long?, notes: String, savingsCategory: String, contributionMethod: String, plannedContributionMinor: Long, currentMinor: Long) -> Unit,
@@ -849,7 +850,7 @@ fun FinancialPlansScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
                         label = { Text("Withdrawal amount (KSh)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    AccountMovementSelector(accounts, selectedAccountId) { selectedAccountId = it }
+                    AccountMovementSelector(accounts, accountBalancesMinor, selectedAccountId, excludeUnfunded = false) { selectedAccountId = it }
                     OutlinedTextField(value = note, onValueChange = { note = it },
                         label = { Text("Reason (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) Text(validationError!!, color = MaterialTheme.colorScheme.error)
@@ -905,7 +906,17 @@ fun FinancialPlansScreen(
                     )
                     OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
                         label = { Text("Amount (KSh)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    AccountMovementSelector(accounts, selectedAccountId) { selectedAccountId = it }
+                    AccountMovementSelector(
+                        accounts,
+                        accountBalancesMinor,
+                        selectedAccountId,
+                        excludeUnfunded = record.type in setOf(
+                            FinancialRecord.SAVINGS_GOAL,
+                            FinancialRecord.SAVINGS_ACCOUNT,
+                            FinancialRecord.DEBT_I_OWE,
+                            FinancialRecord.ALLOWANCE
+                        )
+                    ) { selectedAccountId = it }
                     OutlinedTextField(value = note, onValueChange = { note = it },
                         label = { Text("Note (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) {
@@ -1168,15 +1179,21 @@ fun FinancialPlansScreen(
 @Composable
 private fun AccountMovementSelector(
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     selectedAccountId: Long?,
+    excludeUnfunded: Boolean,
     onSelect: (Long?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val activeAccounts = accounts.filter { !it.archived }
+    val activeAccounts = accounts.filter { account ->
+        !account.archived && (
+            !excludeUnfunded || (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
+        )
+    }
     val selectedLabel = activeAccounts.firstOrNull { it.id == selectedAccountId }?.name ?: "Unassigned"
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Pay from account", style = MaterialTheme.typography.labelMedium,
+        Text(if (excludeUnfunded) "Pay from account" else "Account", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box {
             OutlinedButton(
@@ -1201,7 +1218,16 @@ private fun AccountMovementSelector(
                 )
                 activeAccounts.forEach { account ->
                     DropdownMenuItem(
-                        text = { Text(account.name) },
+                        text = {
+                            Column {
+                                Text(account.name)
+                                Text(
+                                    financeKes(accountBalancesMinor[account.id] ?: account.openingBalanceMinor),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         onClick = {
                             onSelect(account.id)
                             expanded = false
