@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -688,6 +689,11 @@ fun FinancialPlansScreen(
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
         }
         val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
+        val debtSemanticColor = when (debtType) {
+            FinancialRecord.DEBT_I_OWE -> Color(0xFFC04465)
+            FinancialRecord.DEBT_OWED_TO_ME -> Color(0xFF218653)
+            else -> Color(0xFFB7791F)
+        }
         val parsedContributionMinor = plannedContribution.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
         }
@@ -720,10 +726,10 @@ fun FinancialPlansScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                Triple(FinancialRecord.DEBT_I_OWE, "I owe", Color(0xFFFCE4EC)),
-                                Triple(FinancialRecord.DEBT_OWED_TO_ME, "Owed to me", Color(0xFFE0F2E9)),
-                                Triple(FinancialRecord.CLIENT_RECEIVABLE, "Unpaid work", Color(0xFFFFF1D6))
-                            ).forEach { (type, label, selectedColor) ->
+                                FinancialRecord.DEBT_I_OWE to "I owe",
+                                FinancialRecord.DEBT_OWED_TO_ME to "Owed to me",
+                                FinancialRecord.CLIENT_RECEIVABLE to "Unpaid work"
+                            ).forEach { (type, label) ->
                                 val selected = debtType == type
                                 val semanticColor = when (type) {
                                     FinancialRecord.DEBT_I_OWE -> Color(0xFFC04465)
@@ -735,13 +741,13 @@ fun FinancialPlansScreen(
                                         debtType = type
                                         validationError = null
                                     },
-                                    color = if (selected) selectedColor else Color.Transparent,
+                                    color = if (selected) semanticColor else Color.Transparent,
                                     shape = RoundedCornerShape(11.dp)
                                 ) {
                                     Text(label, Modifier.padding(vertical = 11.dp, horizontal = 2.dp),
                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) semanticColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
@@ -1103,6 +1109,12 @@ fun FinancialPlansScreen(
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp),
                     enabled = section != FinanceSection.DEBTS || canSaveDebt,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (section == FinanceSection.DEBTS) debtSemanticColor
+                            else MaterialTheme.colorScheme.primary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    ),
                     onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
                     val minor = parsed?.let { runCatching {
