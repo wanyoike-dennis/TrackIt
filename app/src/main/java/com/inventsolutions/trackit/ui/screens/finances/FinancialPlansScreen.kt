@@ -149,17 +149,6 @@ fun FinancialPlansScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            TextButton(
-                onClick = onBackToHome,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
-            ) {
-                Text("‹", fontSize = 27.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.width(4.dp))
-                Text("Back", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-
-        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
