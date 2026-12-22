@@ -884,6 +884,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     entries = uiState.financialEntries,
                     transactions = uiState.transactions,
                     accounts = uiState.accounts,
+                    accountBalancesMinor = accountBalancesMinor,
                     errorMessage = uiState.errorMessage,
                     onBackToHome = { selectedTab = "Home" },
                     onAdd = { type, title, targetMinor, dueDateEpochMillis, notes, savingsCategory, contributionMethod, plannedContributionMinor, currentMinor ->
