@@ -14,14 +14,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -610,7 +615,7 @@ fun FinancialPlansScreen(
         var limit by remember { mutableStateOf("") }
         var openingDebt by remember { mutableStateOf("0") }
         var validationError by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { showFulizaSetup = false },
             title = { Text("Set your Fuliza limit", fontWeight = FontWeight.Bold) },
             text = {
@@ -675,7 +680,7 @@ fun FinancialPlansScreen(
         var contributionMethod by remember(section) { mutableStateOf(FinancialRecord.CONTRIBUTION_MONTHLY) }
         var plannedContribution by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "2000" else "") }
         var validationError by remember(section) { mutableStateOf<String?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { showCreate = false },
             title = { Text(when (section) {
                 FinanceSection.DEBTS -> "Add debt details"
@@ -836,7 +841,7 @@ fun FinancialPlansScreen(
         var note by remember(record.id) { mutableStateOf("") }
         var validationError by remember(record.id) { mutableStateOf<String?>(null) }
         var selectedAccountId by remember(record.id) { mutableStateOf<Long?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { withdrawalRecord = null },
             title = { Text("Withdraw from savings", fontWeight = FontWeight.Bold) },
             text = {
@@ -880,7 +885,7 @@ fun FinancialPlansScreen(
         var selectedAccountId by remember(record.id) { mutableStateOf<Long?>(null) }
         val remaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
         val isDebt = record.type in setOf(FinancialRecord.DEBT_I_OWE, FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE)
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { progressRecord = null },
             title = { Text(when (record.type) {
                 FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE -> "Record collection"
@@ -946,7 +951,7 @@ fun FinancialPlansScreen(
             } ?: "")
         }
         var validationError by remember(record.id) { mutableStateOf<String?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { editRecord = null },
             title = { Text("Edit plan", fontWeight = FontWeight.Bold) },
             text = {
@@ -1067,8 +1072,9 @@ fun FinancialPlansScreen(
         val linkedExpenses = if (record.type == FinancialRecord.ALLOWANCE) transactions
             .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == record.id }
             .sortedByDescending { it.dateEpochMillis } else emptyList()
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { historyRecord = null },
+            bodyScrollable = false,
             title = { Text("Activity · ${record.title}", fontWeight = FontWeight.Bold) },
             text = {
                 if (recordEntries.isEmpty() && linkedExpenses.isEmpty()) {
@@ -1143,7 +1149,7 @@ fun FinancialPlansScreen(
     }
 
     deleteRecord?.let { record ->
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { deleteRecord = null },
             title = { Text(if (record.type in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT)) "Delete these savings?" else "Delete this plan?") },
             text = {
@@ -1667,6 +1673,53 @@ private fun FinancialRecordCard(
                     Spacer(Modifier.width(5.dp))
                     TrackItIcon(R.drawable.ic_lucide_chevron_right, null, size = 17.dp)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinanceBottomSheet(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    bodyScrollable: Boolean = true
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            title()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .then(
+                        if (bodyScrollable) Modifier.verticalScroll(rememberScrollState())
+                        else Modifier
+                    )
+            ) {
+                text()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                dismissButton?.invoke()
+                confirmButton()
             }
         }
     }
