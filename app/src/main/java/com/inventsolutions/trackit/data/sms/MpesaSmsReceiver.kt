@@ -86,11 +86,14 @@ class MpesaSmsReceiver : BroadcastReceiver() {
                         when (fuliza.kind) {
                             FulizaSmsParser.BORROWING -> {
                                 val borrowedWithFee = fuliza.amountMinor + fuliza.accessFeeMinor
-                                val updatedDebt = FulizaDebtCalculator.afterBorrowing(
-                                    facility?.currentMinor ?: 0L,
-                                    fuliza.amountMinor,
-                                    fuliza.accessFeeMinor
-                                )
+                                // Safaricom's cumulative outstanding figure is authoritative.
+                                // It also reconciles the facility when earlier SMS messages were missed.
+                                val updatedDebt = fuliza.totalOutstandingMinor
+                                    ?: FulizaDebtCalculator.afterBorrowing(
+                                        facility?.currentMinor ?: 0L,
+                                        fuliza.amountMinor,
+                                        fuliza.accessFeeMinor
+                                    )
                                 val updatedLimit = fuliza.availableLimitMinor?.let { available ->
                                     available + updatedDebt
                                 }
