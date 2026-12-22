@@ -392,7 +392,8 @@ private fun rangeFor(
     period: ReportPeriod,
     transactions: List<MoneyTransaction>,
     financialEntries: List<FinancialRecordEntry>,
-    nowMillis: Long
+    nowMillis: Long,
+    useFullCalendarMonth: Boolean = false
 ): ReportRange {
     val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
     val todayStart = reportDayStart(now)
@@ -410,7 +411,14 @@ private fun rangeFor(
             ).takeIf { it != Long.MAX_VALUE } ?: nowMillis
         }.let(::reportDayStart)
     }
-    val end = (now.clone() as Calendar).apply { add(Calendar.MILLISECOND, 1) }
+    val end = (now.clone() as Calendar).apply {
+        if (period == ReportPeriod.THIS_MONTH && useFullCalendarMonth) {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        } else {
+            add(Calendar.MILLISECOND, 1)
+        }
+    }
     val previousStart = start.clone() as Calendar
     val previousEnd = start.clone() as Calendar
     when (period) {
@@ -422,8 +430,13 @@ private fun rangeFor(
             previousStart.timeInMillis = (start.timeInMillis - duration).coerceAtLeast(0L)
         }
     }
-    val elapsedPeriod = (nowMillis - start.timeInMillis).coerceAtLeast(1L)
-    previousEnd.timeInMillis = minOf(start.timeInMillis, previousStart.timeInMillis + elapsedPeriod)
+    if (period == ReportPeriod.THIS_MONTH && useFullCalendarMonth) {
+        // Historical months compare complete calendar months, not month-to-date slices.
+        previousEnd.timeInMillis = start.timeInMillis
+    } else {
+        val elapsedPeriod = (nowMillis - start.timeInMillis).coerceAtLeast(1L)
+        previousEnd.timeInMillis = minOf(start.timeInMillis, previousStart.timeInMillis + elapsedPeriod)
+    }
     return ReportRange(start.timeInMillis, end.timeInMillis, previousStart.timeInMillis, previousEnd.timeInMillis)
 }
 
@@ -475,7 +488,10 @@ fun ReportScreen(
             ReportPeriod.ALL_TIME -> Unit
         }
     }.timeInMillis
-    val range = rangeFor(selectedPeriod, transactions, financialEntries, periodAnchorMillis)
+    val range = rangeFor(
+        selectedPeriod, transactions, financialEntries, periodAnchorMillis,
+        useFullCalendarMonth = selectedPeriod == ReportPeriod.THIS_MONTH && periodOffset < 0
+    )
     val current = transactions.filter { it.dateEpochMillis >= range.start && it.dateEpochMillis < range.end }
     val previous = transactions.filter { it.dateEpochMillis >= range.previousStart && it.dateEpochMillis < range.previousEnd }
     val currentEntries = financialEntries.filter { it.createdAtEpochMillis >= range.start && it.createdAtEpochMillis < range.end }
