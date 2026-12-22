@@ -86,22 +86,31 @@ class MpesaSmsReceiver : BroadcastReceiver() {
                         when (fuliza.kind) {
                             FulizaSmsParser.BORROWING -> {
                                 val borrowedWithFee = fuliza.amountMinor + fuliza.accessFeeMinor
+                                val updatedDebt = FulizaDebtCalculator.afterBorrowing(
+                                    facility?.currentMinor ?: 0L,
+                                    fuliza.amountMinor,
+                                    fuliza.accessFeeMinor
+                                )
+                                val updatedLimit = fuliza.availableLimitMinor?.let { available ->
+                                    available + updatedDebt
+                                }
                                 val debtId = if (facility == null) {
                                     debtDao.insert(
                                         FinancialRecord(
                                             type = FinancialRecord.FULIZA_FACILITY,
                                             title = "Fuliza M-PESA",
-                                            targetMinor = 0L,
-                                            currentMinor = FulizaDebtCalculator.afterBorrowing(0L, fuliza.amountMinor, fuliza.accessFeeMinor),
+                                            targetMinor = updatedLimit ?: 0L,
+                                            currentMinor = updatedDebt,
                                             dueDateEpochMillis = fuliza.dueDateEpochMillis,
-                                            notes = "Set your Fuliza credit limit manually. The limit is a credit facility, not available cash.",
+                                            notes = "Fuliza credit facility. The available limit is credit, not cash.",
                                             createdAtEpochMillis = fuliza.receivedAtEpochMillis
                                         )
                                     )
                                 } else {
                                     debtDao.update(
                                         facility.copy(
-                                            currentMinor = FulizaDebtCalculator.afterBorrowing(facility.currentMinor, fuliza.amountMinor, fuliza.accessFeeMinor),
+                                            targetMinor = updatedLimit ?: facility.targetMinor,
+                                            currentMinor = updatedDebt,
                                             dueDateEpochMillis = fuliza.dueDateEpochMillis ?: facility.dueDateEpochMillis
                                         )
                                     )
@@ -128,21 +137,29 @@ class MpesaSmsReceiver : BroadcastReceiver() {
                                 )
                             }
                             FulizaSmsParser.REPAYMENT -> {
+                                val updatedDebt = FulizaDebtCalculator.afterRepayment(
+                                    facility?.currentMinor ?: 0L,
+                                    fuliza.amountMinor
+                                )
+                                val updatedLimit = fuliza.availableLimitMinor?.let { available ->
+                                    available + updatedDebt
+                                }
                                 val debtId = if (facility == null) {
                                     debtDao.insert(
                                         FinancialRecord(
                                             type = FinancialRecord.FULIZA_FACILITY,
                                             title = "Fuliza M-PESA",
-                                            targetMinor = 0L,
-                                            currentMinor = 0L,
-                                            notes = "Set your Fuliza credit limit manually. The limit is a credit facility, not available cash.",
+                                            targetMinor = updatedLimit ?: 0L,
+                                            currentMinor = updatedDebt,
+                                            notes = "Fuliza credit facility. The available limit is credit, not cash.",
                                             createdAtEpochMillis = fuliza.receivedAtEpochMillis
                                         )
                                     )
                                 } else {
                                     debtDao.update(
                                         facility.copy(
-                                            currentMinor = FulizaDebtCalculator.afterRepayment(facility.currentMinor, fuliza.amountMinor)
+                                            targetMinor = updatedLimit ?: facility.targetMinor,
+                                            currentMinor = updatedDebt
                                         )
                                     )
                                     facility.id
@@ -156,6 +173,25 @@ class MpesaSmsReceiver : BroadcastReceiver() {
                                         createdAtEpochMillis = fuliza.receivedAtEpochMillis
                                     )
                                 )
+                            }
+                            FulizaSmsParser.LIMIT_UPDATE -> {
+                                val available = fuliza.availableLimitMinor ?: return@withTransaction false
+                                val outstanding = facility?.currentMinor ?: 0L
+                                val assignedLimit = available + outstanding
+                                if (facility == null) {
+                                    debtDao.insert(
+                                        FinancialRecord(
+                                            type = FinancialRecord.FULIZA_FACILITY,
+                                            title = "Fuliza M-PESA",
+                                            targetMinor = assignedLimit,
+                                            currentMinor = outstanding,
+                                            notes = "Fuliza credit facility. Available credit is not cash.",
+                                            createdAtEpochMillis = fuliza.receivedAtEpochMillis
+                                        )
+                                    )
+                                } else {
+                                    debtDao.update(facility.copy(targetMinor = assignedLimit))
+                                }
                             }
                         }
                         return@withTransaction true
