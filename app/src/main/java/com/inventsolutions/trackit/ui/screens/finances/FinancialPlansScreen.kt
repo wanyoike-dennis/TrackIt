@@ -968,31 +968,43 @@ fun FinancialPlansScreen(
                                 Text("Due date", style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("1 wk", "End of month").forEach { preset ->
-                                        OutlinedButton(onClick = {
-                                            val calendar = Calendar.getInstance()
-                                            if (preset == "1 wk") calendar.add(Calendar.DAY_OF_YEAR, 7)
-                                            else {
-                                                calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH))
-                                            }
-                                            dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
-                                        }) { Text(preset) }
-                                    }
-                                    OutlinedButton(onClick = {
-                                        val calendar = Calendar.getInstance()
-                                        DatePickerDialog(
-                                            context,
-                                            { _, year, month, day ->
-                                                val chosen = Calendar.getInstance().apply {
-                                                    set(year, month, day, 12, 0, 0)
-                                                    set(Calendar.MILLISECOND, 0)
-                                                }
-                                                dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                    listOf("1 week", "End of month").forEach { preset ->
+                                        Surface(
+                                            Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                                val calendar = Calendar.getInstance()
+                                                if (preset == "1 week") calendar.add(Calendar.DAY_OF_YEAR, 7)
+                                                else calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH))
+                                                dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
                                             },
-                                            calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
-                                            calendar.get(Calendar.DAY_OF_MONTH)
-                                        ).show()
-                                    }) { Text("Choose date") }
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(preset, Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                            val calendar = Calendar.getInstance()
+                                            DatePickerDialog(
+                                                context,
+                                                { _, year, month, day ->
+                                                    val chosen = Calendar.getInstance().apply {
+                                                        set(year, month, day, 12, 0, 0)
+                                                        set(Calendar.MILLISECOND, 0)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                                },
+                                                calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                                                calendar.get(Calendar.DAY_OF_MONTH)
+                                            ).show()
+                                        },
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Choose date", Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                                 if (dueDate.isNotBlank()) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1015,18 +1027,51 @@ fun FinancialPlansScreen(
                             }
                         }
                     } else {
-                        if (section != FinanceSection.ALLOWANCE) {
-                            OutlinedTextField(value = dueDate, onValueChange = { dueDate = it; validationError = null },
-                                label = { Text("Target / due date (YYYY-MM-DD, optional)") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                            )
-                        )
+                        if (section == FinanceSection.SAVINGS) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = { savingsDateExpanded = !savingsDateExpanded },
+                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        if (savingsDateExpanded) "Hide target date (optional)" else "＋ Add target date (optional)",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                if (savingsDateExpanded) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        listOf("3 months", "6 months", "1 year").forEach { preset ->
+                                            Surface(
+                                                Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                                    val calendar = Calendar.getInstance()
+                                                    when (preset) {
+                                                        "3 months" -> calendar.add(Calendar.MONTH, 3)
+                                                        "6 months" -> calendar.add(Calendar.MONTH, 6)
+                                                        else -> calendar.add(Calendar.YEAR, 1)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+                                                },
+                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(preset, Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
+                                    if (dueDate.isNotBlank()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(
+                                                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dueDate) ?: Date()
+                                                ),
+                                                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            TextButton(onClick = { dueDate = "" }) { Text("Clear") }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         OutlinedTextField(value = notes, onValueChange = { notes = it },
                             label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
