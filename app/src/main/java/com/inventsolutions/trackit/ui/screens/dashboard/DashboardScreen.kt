@@ -1001,172 +1001,112 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { selectedTab = "Money" },
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                                     ) {
-                                        Text("↗", color = MaterialTheme.colorScheme.primary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Column(
-                                        Modifier.weight(1f).padding(start = 12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text("Savings overview", style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold)
+                                        DashboardGlyph(
+                                            "savings",
+                                            MaterialTheme.colorScheme.primary,
+                                            Modifier.size(22.dp)
+                                        )
                                         Text(
-                                            if (savingsGoals.isEmpty()) "Your goals, one step at a time"
-                                            else "$savingsGoalCount savings goal${if (savingsGoalCount == 1) "" else "s"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            "Savings overview",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                    Text("›", fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "View all  ›",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
 
-                                if (savingsGoals.isEmpty()) {
-                                    Text(
-                                        "Create a savings goal to see its progress here.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    val savingsProgress = if (savingsTargetTotal > 0L)
-                                        (savingsContributions.toDouble() / savingsTargetTotal).coerceIn(0.0, 1.0).toFloat()
-                                    else 0f
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        CircularSavingsProgress(
-                                            progress = savingsProgress,
-                                            size = 112.dp,
-                                            label = "${(savingsProgress * 100).toInt()}%",
-                                            color = MaterialTheme.colorScheme.primary
+                                        Text(
+                                            "TOTAL SAVED",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            letterSpacing = 0.6.sp
                                         )
-                                        Column(
-                                            Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text("TOTAL SAVED", style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.8.sp)
-                                            Text(formatKes(savingsContributions),
-                                                style = MaterialTheme.typography.headlineSmall,
-                                                fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                                            Text("of ${formatKes(savingsTargetTotal)} target",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            formatKes(totalSavingsBalance),
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (savingsGoals.isNotEmpty()) {
+                                        val savingsProgress = if (savingsTargetTotal > 0L)
+                                            (savingsContributions.toDouble() / savingsTargetTotal)
+                                                .coerceIn(0.0, 1.0).toFloat()
+                                        else 0f
+                                        Column(horizontalAlignment = Alignment.End) {
                                             Text(
-                                                "${formatKes((savingsTargetTotal - savingsContributions).coerceAtLeast(0L))} to go",
-                                                style = MaterialTheme.typography.labelMedium,
+                                                "${(savingsProgress * 100).toInt()}%",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                "goal progress",
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
+                                }
 
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Text("YOUR GOALS", style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.8.sp)
-
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        savingsGoals.take(2).forEachIndexed { index, goal ->
-                                            val goalProgress = if (goal.targetMinor > 0L)
-                                                (goal.currentMinor.toDouble() / goal.targetMinor).coerceIn(0.0, 1.0).toFloat()
-                                            else 0f
-                                            val goalRemaining = (goal.targetMinor - goal.currentMinor).coerceAtLeast(0L)
-                                            val goalColor = when (index % 4) {
-                                                0 -> MaterialTheme.colorScheme.primary
-                                                1 -> MaterialTheme.colorScheme.primary
-                                                2 -> MaterialTheme.colorScheme.tertiary
-                                                else -> MaterialTheme.colorScheme.tertiary
-                                            }
-                                            Card(
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = MaterialTheme.colorScheme.surface
-                                                ),
-                                            ) {
-                                                Column(
-                                                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    CircularSavingsProgress(
-                                                        progress = goalProgress,
-                                                        size = 62.dp,
-                                                        label = "${(goalProgress * 100).toInt()}%",
-                                                        color = goalColor,
-                                                        strokeWidth = 5.dp
-                                                    )
-                                                    Text(
-                                                        goal.title,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 2,
-                                                        minLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                                    )
-                                                    Text(
-                                                        formatKes(goal.currentMinor),
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        "of ${formatKes(goal.targetMinor)}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        if (goalRemaining == 0L) "Target reached"
-                                                        else "${formatKes(goalRemaining)} left",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (goalRemaining == 0L) MaterialTheme.colorScheme.primary
-                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 2,
-                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    if (savingsGoals.size > 2) {
-                                        Row(
-                                            Modifier.fillMaxWidth().clickable { selectedTab = "Money" },
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                "View all $savingsGoalCount goals",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("→", color = MaterialTheme.colorScheme.primary)
-                                        }
-                                    }
+                                if (savingsGoals.isNotEmpty()) {
+                                    val savingsProgress = if (savingsTargetTotal > 0L)
+                                        (savingsContributions.toDouble() / savingsTargetTotal)
+                                            .coerceIn(0.0, 1.0).toFloat()
+                                    else 0f
+                                    LinearProgressIndicator(
+                                        progress = { savingsProgress },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp)
+                                            .clip(CircleShape),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    Text(
+                                        "${savingsGoals.size} goal${if (savingsGoals.size == 1) "" else "s"} · ${formatKes(savingsContributions)} of ${formatKes(savingsTargetTotal)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                } else {
+                                    Text(
+                                        "Across your savings accounts · Create a goal to track progress",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
