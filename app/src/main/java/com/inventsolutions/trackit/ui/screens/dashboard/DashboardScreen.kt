@@ -66,6 +66,7 @@ import com.inventsolutions.trackit.data.local.RecurringTransaction
 import com.inventsolutions.trackit.ui.screens.accounts.AccountsScreen
 import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
+import com.inventsolutions.trackit.data.local.TrackItDatabase
 import com.inventsolutions.trackit.ui.theme.TrackItBackgroundDark
 import com.inventsolutions.trackit.ui.theme.TrackItNavy
 import com.inventsolutions.trackit.ui.theme.TrackItTheme
@@ -150,6 +151,9 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val pendingSmsTransactions by remember {
+        TrackItDatabase.getInstance(context).pendingMpesaTransactionDao().observeAll()
+    }.collectAsState(initial = emptyList())
     val personalProfile = context.getSharedPreferences("trackit_personal_profile", android.content.Context.MODE_PRIVATE)
     val profileName = personalProfile.getString("full_name", "").orEmpty().trim()
     val profileFirstName = profileName.split(Regex("\\s+")).firstOrNull().orEmpty()
@@ -682,7 +686,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         )
                         InlineSectionTabs(
                             selected = activitySection,
-                            options = listOf("Activity", "Reports"),
+                            options = listOf("Activity", "Review", "Reports"),
                             onSelected = { activitySection = it }
                         )
                     }
@@ -701,6 +705,43 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 onScrollDirectionChanged = { scrollingDown ->
                                     logFabExtended = !scrollingDown
                                 }
+                            )
+                        } else if (activitySection == "Review") {
+                            MpesaSmsSettingsScreen(
+                                budgets = uiState.budgets,
+                                transactions = uiState.transactions,
+                                expenseCategories = uiState.expenseCategories,
+                                allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
+                                accounts = uiState.accounts,
+                                accountBalancesMinor = accountBalancesMinor,
+                                isSaving = uiState.isSaving,
+                                errorMessage = uiState.errorMessage,
+                                onClearError = viewModel::clearError,
+                                onCreateCategory = viewModel::createExpenseCategory,
+                                onApprovePending = { pendingId, type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
+                                    viewModel.addTransaction(
+                                        type = type,
+                                        amountMinor = amountMinor,
+                                        category = category,
+                                        description = description,
+                                        paymentMethod = paymentMethod,
+                                        dateEpochMillis = dateEpochMillis,
+                                        allowanceRecordId = allowanceRecordId,
+                                        accountId = accountId
+                                    )
+                                },
+                                onApprovePendingTransfer = { pendingId, fromAccountId, toAccountId, amountMinor, dateEpochMillis, note ->
+                                    viewModel.addImportedAccountTransfer(
+                                        fromAccountId = fromAccountId,
+                                        toAccountId = toAccountId,
+                                        amountMinor = amountMinor,
+                                        dateEpochMillis = dateEpochMillis,
+                                        note = note
+                                    )
+                                },
+                                onBack = { activitySection = "Activity" },
+                                embedded = true,
+                                showPendingOnly = true
                             )
                         } else {
                             ReportScreen(
@@ -956,6 +997,47 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             balancesVisible = balancesVisible,
                             onToggleBalances = { balancesVisible = !balancesVisible }
                         )
+                    }
+                    if (pendingSmsTransactions.isNotEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedTab = "Activity"
+                                    activitySection = "Review"
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    TrackItIcon(
+                                        iconRes = R.drawable.ic_lucide_message_square,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        size = 21.dp
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            "${pendingSmsTransactions.size} transaction${if (pendingSmsTransactions.size == 1) "" else "s"} to review",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                        Text(
+                                            "Imported from SMS · Review before adding to your records",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                    Text("Review  →", style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        }
                     }
                     item {
                         Row(
