@@ -126,7 +126,13 @@ fun FinancialPlansScreen(
     val debtsToCollectCount = activeDebtsOwedToMe.size
     val debtsToRepayCount = activeDebtsIOwe.size + if (fulizaOutstanding > 0L) 1 else 0
     val netDebt = iOwe - owedToMe
-    val allowanceLeft = allowances.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+    val allowanceLimit = allowances.sumOf { it.targetMinor }
+    val allowanceSpent = allowances.sumOf { it.currentMinor }
+    val allowanceLeft = (allowanceLimit - allowanceSpent).coerceAtLeast(0L)
+    val allowanceProgress = if (allowanceLimit > 0L)
+        (allowanceSpent.toFloat() / allowanceLimit).coerceIn(0f, 1f) else 0f
+    val allowanceUsedPercent = if (allowanceLimit > 0L)
+        (allowanceSpent.toDouble() / allowanceLimit * 100).toInt() else 0
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -169,7 +175,7 @@ fun FinancialPlansScreen(
                                 when (section) {
                                     FinanceSection.DEBTS -> financeKes(kotlin.math.abs(netDebt))
                                     FinanceSection.SAVINGS -> financeKes(savedTotal)
-                                    FinanceSection.ALLOWANCE -> financeKes(allowances.sumOf { it.currentMinor })
+                                    FinanceSection.ALLOWANCE -> financeKes(allowanceLeft)
                                 },
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -186,7 +192,7 @@ fun FinancialPlansScreen(
                                         val spaceCount = savings.size + savingsAccounts.size
                                         "Across $spaceCount ${if (spaceCount == 1) "savings space" else "savings spaces"}"
                                     }
-                                    FinanceSection.ALLOWANCE -> "Spent across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
+                                    FinanceSection.ALLOWANCE -> "left across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -252,11 +258,16 @@ fun FinancialPlansScreen(
                             )
                         }
                     }
-                    if (section == FinanceSection.ALLOWANCE) {
+                    if (section == FinanceSection.ALLOWANCE && allowanceLimit > 0L) {
+                        LinearProgressIndicator(
+                            progress = { allowanceProgress },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
+                        )
                         Text(
-                            if (allowanceLeft > 0L) "${financeKes(allowanceLeft)} left in your allowance plans"
-                            else "Your allowance plans are used up.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "${financeKes(allowanceLeft)} left · $allowanceUsedPercent% used",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
@@ -1206,7 +1217,7 @@ private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier:
             .shadow(if (selected) 2.dp else 0.dp, RoundedCornerShape(11.dp))
             .clip(RoundedCornerShape(11.dp))
             .background(
-                if (selected) MaterialTheme.colorScheme.surface
+                if (selected) MaterialTheme.colorScheme.secondaryContainer
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
@@ -1217,7 +1228,7 @@ private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier:
             label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -1541,65 +1552,122 @@ private fun FinancialRecordCard(
     onWithdraw: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember(record.id) { mutableStateOf(false) }
     val progress = if (record.targetMinor > 0L) (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val remaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
-    val isAllowance = record.type == FinancialRecord.ALLOWANCE
-    val overAllowance = isAllowance && record.currentMinor > record.targetMinor
+    val overAllowance = record.currentMinor > record.targetMinor
     val isComplete = remaining == 0L && !overAllowance
     val accent = when {
         overAllowance -> MaterialTheme.colorScheme.error
         isComplete -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.tertiary
     }
+    val noteContext = record.notes.trim()
+        .replace(Regex("(?i)^" + Regex.escape(record.title.trim()) + "\\s*"), "")
+        .replace(Regex("(?i)^for\\s+"), "")
+        .trim()
+        .takeIf { it.isNotBlank() }
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(record.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("ALLOWANCE", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(record.title, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (noteContext != null) {
+                            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(noteContext.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1)
+                        }
+                    }
+                    Text("ALLOWANCE", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium, letterSpacing = 0.7.sp)
+                }
+                Box {
+                    TextButton(
+                        onClick = { menuExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text("⋮", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { menuExpanded = false; onEdit() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { menuExpanded = false; onDelete() }
+                        )
+                    }
+                }
             }
-            TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                TrackItIcon(R.drawable.ic_lucide_edit, "Edit allowance", size = 18.dp)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SPENT", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LIMIT", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                }
             }
-            TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                TrackItIcon(R.drawable.ic_lucide_trash, "Delete allowance", size = 18.dp,
-                    tint = MaterialTheme.colorScheme.error)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                color = accent,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Text(
+                when {
+                    overAllowance -> "${financeKes(record.currentMinor - record.targetMinor)} over limit"
+                    isComplete -> "Limit reached"
+                    else -> "${financeKes(remaining)} remaining · ${(progress * 100).toInt()}% used"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (overAllowance) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (overAllowance) FontWeight.SemiBold else FontWeight.Normal
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onHistory,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                ) {
+                    Text("View activity")
+                    Spacer(Modifier.width(5.dp))
+                    TrackItIcon(R.drawable.ic_lucide_chevron_right, null, size = 17.dp)
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("SPENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("LIMIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-            color = accent,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-        Text(
-            when {
-                overAllowance -> "${financeKes(record.currentMinor - record.targetMinor)} over limit"
-                isComplete -> "Limit reached"
-                else -> "${financeKes(remaining)} remaining · ${(progress * 100).toInt()}% used"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (overAllowance) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (overAllowance) FontWeight.SemiBold else FontWeight.Normal
-        )
-        if (record.notes.isNotBlank()) {
-            Text(record.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        TextButton(onClick = onHistory, modifier = Modifier.align(Alignment.Start)) {
-            TrackItIcon(R.drawable.ic_lucide_clock, null, size = 17.dp)
-            Spacer(Modifier.width(5.dp))
-            Text("View activity")
         }
     }
 }
