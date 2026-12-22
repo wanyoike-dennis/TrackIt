@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -670,17 +671,18 @@ fun FinancialPlansScreen(
     }
 
     if (showCreate) {
-        var title by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "My savings" else "") }
+        var title by remember(section) { mutableStateOf("") }
         var amount by remember(section) { mutableStateOf("") }
         var dueDate by remember(section) { mutableStateOf("") }
         var notes by remember(section) { mutableStateOf("") }
         var debtType by remember { mutableStateOf(FinancialRecord.DEBT_I_OWE) }
         var hustleName by remember(section) { mutableStateOf("") }
-        var savingsCategory by remember(section) { mutableStateOf(FinancialRecord.SAVINGS_EMERGENCY) }
+        var savingsCategory by remember(section) { mutableStateOf("") }
         var contributionMethod by remember(section) { mutableStateOf(FinancialRecord.CONTRIBUTION_MONTHLY) }
-        var plannedContribution by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "2000" else "") }
+        var plannedContribution by remember(section) { mutableStateOf("") }
         var validationError by remember(section) { mutableStateOf<String?>(null) }
         var optionalDebtDetailsExpanded by remember(section) { mutableStateOf(false) }
+        var savingsDateExpanded by remember(section) { mutableStateOf(false) }
         val context = LocalContext.current
         val parsedCreateAmountMinor = amount.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
@@ -702,22 +704,39 @@ fun FinancialPlansScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (section == FinanceSection.DEBTS) {
-                        Text(
-                            "Debt type",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("DEBT TYPE", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             listOf(
-                                FinancialRecord.DEBT_I_OWE to "I owe",
-                                FinancialRecord.DEBT_OWED_TO_ME to "Owed to me",
-                                FinancialRecord.CLIENT_RECEIVABLE to "Unpaid work"
-                            ).forEach { (type, label) ->
-                                FilterChip(
-                                    selected = debtType == type,
-                                    onClick = { debtType = type; validationError = null },
-                                    label = { Text(label) }
-                                )
+                                Triple(FinancialRecord.DEBT_I_OWE, "I owe", Color(0xFFFCE4EC)),
+                                Triple(FinancialRecord.DEBT_OWED_TO_ME, "Owed to me", Color(0xFFE0F2E9)),
+                                Triple(FinancialRecord.CLIENT_RECEIVABLE, "Unpaid work", Color(0xFFFFF1D6))
+                            ).forEach { (type, label, selectedColor) ->
+                                val selected = debtType == type
+                                val semanticColor = when (type) {
+                                    FinancialRecord.DEBT_I_OWE -> Color(0xFFC04465)
+                                    FinancialRecord.DEBT_OWED_TO_ME -> Color(0xFF218653)
+                                    else -> Color(0xFFB7791F)
+                                }
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
+                                        debtType = type
+                                        validationError = null
+                                    },
+                                    color = if (selected) selectedColor else Color.Transparent,
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Text(label, Modifier.padding(vertical = 11.dp, horizontal = 2.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) semanticColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                }
                             }
                         }
                     }
