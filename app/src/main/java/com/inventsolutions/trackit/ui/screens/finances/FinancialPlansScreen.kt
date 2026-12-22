@@ -700,7 +700,7 @@ fun FinancialPlansScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (section == FinanceSection.DEBTS) {
                         Text(
                             "Debt type",
@@ -730,7 +730,15 @@ fun FinancialPlansScreen(
                             }
                             FinanceSection.SAVINGS -> "Name your savings"
                             FinanceSection.ALLOWANCE -> "What is this allowance for?"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                     if (section == FinanceSection.DEBTS && debtType == FinancialRecord.CLIENT_RECEIVABLE) {
                         OutlinedTextField(
                             value = hustleName,
@@ -739,6 +747,14 @@ fun FinancialPlansScreen(
                             placeholder = { Text("e.g. Graphic design, repairs, tutoring") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        ,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
                         )
                         Text(
                             "This records money a client owes you. It will not increase your available balance until you record a payment.",
@@ -755,7 +771,15 @@ fun FinancialPlansScreen(
                             }
                             FinanceSection.SAVINGS -> "Target amount (KSh) — blank for flexible savings"
                             FinanceSection.ALLOWANCE -> "Spending limit (KSh)"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                     if (section == FinanceSection.DEBTS) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("500", "1,000", "2,000", "5,000").forEach { quickAmount ->
@@ -778,6 +802,14 @@ fun FinancialPlansScreen(
                             supportingText = { Text("Examples: Emergency, goal-based, bills, long-term, business, lifestyle or general.") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        ,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
                         )
                         Text("Contribution plan", style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold)
@@ -805,7 +837,15 @@ fun FinancialPlansScreen(
                                 label = { Text("${if (contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) "Monthly" else "Weekly"} contribution (KSh)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
+                            ,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                             )
+                        )
                             Text(
                                 "Planning only—TrackIt will not move money automatically. Record each contribution when it happens.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -863,17 +903,41 @@ fun FinancialPlansScreen(
                                     }
                                 }
                                 OutlinedTextField(value = notes, onValueChange = { notes = it },
-                                    label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                                    label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                             }
                         }
                     } else {
                         if (section != FinanceSection.ALLOWANCE) {
                             OutlinedTextField(value = dueDate, onValueChange = { dueDate = it; validationError = null },
                                 label = { Text("Target / due date (YYYY-MM-DD, optional)") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth())
+                                modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                         }
                         OutlinedTextField(value = notes, onValueChange = { notes = it },
-                            label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                            label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                     }
                     if (validationError != null) {
                         Text(validationError!!, color = MaterialTheme.colorScheme.error,
