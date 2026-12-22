@@ -27,6 +27,26 @@ class FulizaSmsParserTest {
         assertEquals("09/12/26", result.dueDateLabel)
     }
 
+
+    @Test
+    fun parsesCumulativeOutstandingFromSafaricomBorrowingSms() {
+        val result = FulizaSmsParser.parse(
+            "ULMMF6EMU8 Confirmed. Fuliza M-PESA amount is Ksh 1.00. " +
+                "Access Fee charged Ksh 0.01. Total Fuliza M-PESA outstanding amount is Ksh2091.05 " +
+                "due on 17/01/27. To check daily charges, Dial *334#OK Select Query Charges",
+            receivedAtEpochMillis = 1_798_000_000_000L,
+            timeZone = kenyaTime
+        )
+
+        assertNotNull(result)
+        assertEquals("ULMMF6EMU8", result!!.reference)
+        assertEquals(FulizaSmsParser.BORROWING, result.kind)
+        assertEquals(100L, result.amountMinor)
+        assertEquals(1L, result.accessFeeMinor)
+        assertEquals(209_105L, result.totalOutstandingMinor)
+        assertEquals("17/01/27", result.dueDateLabel)
+    }
+
     @Test
     fun parsesFulizaRepaymentWithoutTreatingAvailableLimitAsIncome() {
         val result = FulizaSmsParser.parse(
