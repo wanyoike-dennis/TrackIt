@@ -133,7 +133,16 @@ fun TransactionEntryScreen(
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var categorySearch by remember { mutableStateOf("") }
     var selectedAllowanceId by remember { mutableStateOf<Long?>(null) }
-    var selectedAccountId by remember(accounts) { mutableStateOf(accounts.filter { !it.archived }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id) }
+    var selectedAccountId by remember(accounts, type, accountBalancesMinor) {
+        mutableStateOf(
+            accounts.filter { account ->
+                !account.archived && (
+                    type == MoneyTransaction.INCOME ||
+                        (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
+                    )
+            }.maxByOrNull { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }?.id
+        )
+    }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var createCategoryDialog by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
@@ -625,19 +634,25 @@ fun TransactionEntryScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     val activeAccounts = accounts.filter { !it.archived }
-                    val selectedAccount = activeAccounts.firstOrNull { it.id == selectedAccountId }
+                    val eligibleAccounts = activeAccounts.filter { account ->
+                        isIncome || (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
+                    }
+                    if (selectedAccountId != null && eligibleAccounts.none { it.id == selectedAccountId }) {
+                        selectedAccountId = null
+                    }
+                    val selectedAccount = eligibleAccounts.firstOrNull { it.id == selectedAccountId }
                     val selectedBalance = selectedAccount?.let { accountBalancesMinor[it.id] ?: it.openingBalanceMinor } ?: 0L
                     Text(if (isIncome) "Received in" else "Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Surface(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                            .clickable(enabled = activeAccounts.isNotEmpty()) { accountMenuExpanded = true },
+                            .clickable(enabled = eligibleAccounts.isNotEmpty()) { accountMenuExpanded = true },
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(selectedAccount?.name ?: if (isIncome) "Choose destination wallet" else "Choose wallet (optional)",
+                                Text(selectedAccount?.name ?: if (isIncome) "Choose destination wallet" else if (eligibleAccounts.isEmpty()) "No funded accounts available" else "Choose wallet (optional)",
                                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                 Text(if (selectedAccount != null) formatKes(selectedBalance) else "No wallet selected",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -650,7 +665,7 @@ fun TransactionEntryScreen(
                             selectedAccountId = null
                             accountMenuExpanded = false
                         })
-                        activeAccounts.sortedByDescending { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }.forEach { account ->
+                        eligibleAccounts.sortedByDescending { accountBalancesMinor[it.id] ?: it.openingBalanceMinor }.forEach { account ->
                             DropdownMenuItem(
                                 text = {
                                     Column {
