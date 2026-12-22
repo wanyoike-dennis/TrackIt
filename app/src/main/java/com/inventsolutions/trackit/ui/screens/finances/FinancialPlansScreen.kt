@@ -96,7 +96,7 @@ fun FinancialPlansScreen(
     onDelete: (Long) -> Unit,
     onClearError: () -> Unit
 ) {
-    var section by remember { mutableStateOf(FinanceSection.SAVINGS) }
+    var section by remember { mutableStateOf(FinanceSection.DEBTS) }
     var showCreate by remember { mutableStateOf(false) }
     var progressRecord by remember { mutableStateOf<FinancialRecord?>(null) }
     var withdrawalRecord by remember { mutableStateOf<FinancialRecord?>(null) }
