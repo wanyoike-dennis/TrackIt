@@ -182,7 +182,10 @@ fun FinancialPlansScreen(
                                         netDebt < 0L -> "Net position · you are owed"
                                         else -> "Net position · balanced"
                                     }
-                                    FinanceSection.SAVINGS -> "Across ${savings.size + savingsAccounts.size} savings spaces"
+                                    FinanceSection.SAVINGS -> {
+                                        val spaceCount = savings.size + savingsAccounts.size
+                                        "Across $spaceCount ${if (spaceCount == 1) "savings space" else "savings spaces"}"
+                                    }
                                     FinanceSection.ALLOWANCE -> "Spent across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -203,19 +206,32 @@ fun FinancialPlansScreen(
                         }
                     }
                     if (section == FinanceSection.SAVINGS) {
-                        LinearProgressIndicator(
-                            progress = { savingsProgress },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${(savingsProgress * 100).toInt()}% of target",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("${financeKes((savingsTarget - savings.sumOf { it.currentMinor }).coerceAtLeast(0L))} to go",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        if (savingsTarget > 0L) {
+                            LinearProgressIndicator(
+                                progress = { savingsProgress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${(savingsProgress * 100).toInt()}% of goal targets",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("${financeKes((savingsTarget - savings.sumOf { it.currentMinor }).coerceAtLeast(0L))} to go",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        } else {
+                            TextButton(
+                                onClick = { showCreate = true },
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    "No target yet · Set goal",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                     if (section == FinanceSection.DEBTS) {
@@ -274,19 +290,15 @@ fun FinancialPlansScreen(
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold
                     )
                 }
-                Button(
-                    onClick = { showCreate = true },
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        when (section) {
-                            FinanceSection.DEBTS -> "Debt"
-                            FinanceSection.SAVINGS -> "Savings"
-                            FinanceSection.ALLOWANCE -> "Allowance"
-                        }
-                    )
+                if (section != FinanceSection.SAVINGS) {
+                    Button(
+                        onClick = { showCreate = true },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (section == FinanceSection.DEBTS) "Debt" else "Allowance")
+                    }
                 }
             }
         }
@@ -477,7 +489,7 @@ fun FinancialPlansScreen(
                     }
                 }
             }
-        } else if (visibleRecords.isEmpty()) {
+        } else if (visibleRecords.isEmpty() && section == FinanceSection.ALLOWANCE) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -523,6 +535,7 @@ fun FinancialPlansScreen(
                         onProgress = { progressRecord = record },
                         onHistory = { historyRecord = record },
                         onWithdraw = { withdrawalRecord = record },
+                        onEdit = { editRecord = record },
                         onDelete = { deleteRecord = record }
                     )
                 } else {
@@ -534,6 +547,41 @@ fun FinancialPlansScreen(
                         onWithdraw = { withdrawalRecord = record },
                         onDelete = { deleteRecord = record }
                     )
+                }
+            }
+        }
+
+        if (section == FinanceSection.SAVINGS) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showCreate = true },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Add goal", style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold)
+                            Text("Give your savings a target to work towards",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TrackItIcon(R.drawable.ic_lucide_chevron_right, null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -965,7 +1013,12 @@ fun FinancialPlansScreen(
                     } else 0L
                     when {
                         title.isBlank() -> validationError = "Enter a name or description."
-                        targetMinor == null || targetMinor <= 0L -> validationError = "Enter an amount greater than zero."
+                        targetMinor == null ||
+                            (record.type == FinancialRecord.SAVINGS_ACCOUNT && targetMinor < 0L) ||
+                            (record.type != FinancialRecord.SAVINGS_ACCOUNT && targetMinor <= 0L) ->
+                            validationError = if (record.type == FinancialRecord.SAVINGS_ACCOUNT)
+                                "Enter zero or a positive target amount."
+                            else "Enter an amount greater than zero."
                         record.type == FinancialRecord.FULIZA_FACILITY && (parsedFulizaDebt == null || parsedFulizaDebt < 0L) -> validationError = "Enter a valid outstanding debt amount."
                         dueDate.isNotBlank() && parsedDate == null && record.type != FinancialRecord.ALLOWANCE ->
                             validationError = "Use a valid date in YYYY-MM-DD format."
@@ -1334,8 +1387,10 @@ private fun SavingsRecordCard(
     onProgress: () -> Unit,
     onHistory: () -> Unit,
     onWithdraw: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember(record.id) { mutableStateOf(false) }
     val isGoal = record.type == FinancialRecord.SAVINGS_GOAL
     val progress = if (isGoal && record.targetMinor > 0L)
         (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
@@ -1344,83 +1399,134 @@ private fun SavingsRecordCard(
         FinancialRecord.CONTRIBUTION_WEEKLY -> "Weekly plan"
         FinancialRecord.CONTRIBUTION_MONTHLY -> "Monthly plan"
         FinancialRecord.CONTRIBUTION_ONE_TIME -> "One-time goal"
-        else -> "Flexible saving"
+        else -> "Flexible account"
     }
 
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(record.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(record.title, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (isGoal) "${record.savingsCategory.ifBlank { "SAVINGS GOAL" }.uppercase()} · $planLabel"
+                        else "Flexible account",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box {
+                    TextButton(
+                        onClick = { menuExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("⋮", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { menuExpanded = false; onEdit() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { menuExpanded = false; onDelete() }
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SAVED", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold)
+                }
+                if (isGoal) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TARGET", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Text("No fixed target", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (isGoal) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
                 Text(
-                    if (isGoal) "${record.savingsCategory.ifBlank { "SAVINGS GOAL" }.uppercase()} · $planLabel"
-                    else "FLEXIBLE SAVINGS · $planLabel",
-                    style = MaterialTheme.typography.labelSmall,
+                    if (remaining == 0L) "Goal reached" else "${financeKes(remaining)} left to reach goal · ${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                TrackItIcon(R.drawable.ic_lucide_trash, "Delete savings", size = 21.dp,
-                    tint = MaterialTheme.colorScheme.error)
+            if (isGoal && record.plannedContributionMinor > 0L &&
+                record.contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
+                Text("$planLabel · ${financeKes(record.plannedContributionMinor)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("SAVED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (record.dueDateEpochMillis != null) {
+                Text("Target date · " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(record.dueDateEpochMillis)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (isGoal) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("TARGET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (record.notes.isNotBlank()) {
+                Text(record.notes, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onHistory,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                ) {
+                    TrackItIcon(R.drawable.ic_lucide_clock, null, size = 17.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Text("History", maxLines = 1)
                 }
-            } else {
-                Text("No fixed target", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (isGoal) {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Text(
-                if (remaining == 0L) "Goal reached" else "${financeKes(remaining)} left to reach goal · ${(progress * 100).toInt()}%",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (isGoal && record.plannedContributionMinor > 0L &&
-            record.contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
-            Text("$planLabel · ${financeKes(record.plannedContributionMinor)}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        }
-        if (record.dueDateEpochMillis != null) {
-            Text("Target date · " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(record.dueDateEpochMillis)),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (record.notes.isNotBlank()) {
-            Text(record.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextButton(onClick = onHistory, modifier = Modifier.weight(1f)) {
-                TrackItIcon(R.drawable.ic_lucide_clock, null, size = 20.dp)
-                Spacer(Modifier.width(5.dp))
-                Text("History")
-            }
-            if (record.currentMinor > 0L) {
-                TextButton(onClick = onWithdraw, modifier = Modifier.weight(1f)) {
+                TextButton(
+                    onClick = onWithdraw,
+                    enabled = record.currentMinor > 0L,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                ) {
                     TrackItIcon(R.drawable.ic_lucide_arrow_up_right, null, size = 17.dp)
-                    Spacer(Modifier.width(5.dp))
-                    Text("Withdraw")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Withdraw", maxLines = 1)
                 }
-            }
-            Button(onClick = onProgress, modifier = Modifier.weight(1.2f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-                Text(if (isGoal) "Add funds" else "Deposit")
+                Button(
+                    onClick = onProgress,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(if (isGoal) "Add funds" else "Deposit", maxLines = 1)
+                }
             }
         }
     }
