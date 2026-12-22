@@ -325,8 +325,8 @@ fun FinancialPlansScreen(
                         if (fulizaFacility == null) {
                             Text("Set your assigned Fuliza limit to start tracking borrowing and repayments.",
                                 style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = { showFulizaSetup = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Set Fuliza limit")
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { showFulizaSetup = true }) { Text("Set limit") }
                             }
                         } else {
                             val limit = fulizaFacility.targetMinor
