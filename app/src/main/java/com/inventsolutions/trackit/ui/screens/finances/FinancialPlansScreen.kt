@@ -686,7 +686,7 @@ fun FinancialPlansScreen(
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
         }
         val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
-        FinanceBottomSheet(
+        FinanceEntryBottomSheet(
             onDismissRequest = { showCreate = false },
             title = {
                 Text(
@@ -695,7 +695,7 @@ fun FinancialPlansScreen(
                         FinanceSection.SAVINGS -> "Create a savings space"
                         FinanceSection.ALLOWANCE -> "Set a spending limit"
                     },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -883,6 +883,8 @@ fun FinancialPlansScreen(
             },
             confirmButton = {
                 Button(
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
                     enabled = section != FinanceSection.DEBTS || canSaveDebt,
                     onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
@@ -937,8 +939,7 @@ fun FinancialPlansScreen(
                         FinanceSection.ALLOWANCE -> "Create plan"
                     })
                 }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+            }
         )
     }
 
@@ -1847,6 +1848,65 @@ private fun FinancialRecordCard(
                     TrackItIcon(R.drawable.ic_lucide_chevron_right, null, size = 17.dp)
                 }
             }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FinanceEntryBottomSheet(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp,
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) { title() }
+                Surface(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(onClick = onDismissRequest),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            "×",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                text()
+            }
+            confirmButton()
         }
     }
 }
