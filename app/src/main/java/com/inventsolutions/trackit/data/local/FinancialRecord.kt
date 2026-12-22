@@ -29,6 +29,7 @@ data class FinancialRecord(
         const val SAVINGS_EMERGENCY = "Emergency fund"
         const val SAVINGS_GOAL_BASED = "Goal-based savings"
         const val SAVINGS_UPCOMING_EXPENSES = "Bills and upcoming expenses"
+        const val SAVINGS_RENT = "Rent savings"
         const val SAVINGS_LONG_TERM = "Long-term savings"
         const val SAVINGS_BUSINESS = "Business / hustle savings"
         const val SAVINGS_LIFESTYLE = "Event / lifestyle savings"
