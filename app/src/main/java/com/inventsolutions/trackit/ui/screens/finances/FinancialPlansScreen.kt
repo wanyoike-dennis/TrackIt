@@ -688,6 +688,13 @@ fun FinancialPlansScreen(
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
         }
         val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
+        val parsedContributionMinor = plannedContribution.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+            runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+        }
+        val estimatedMonths = if ((parsedCreateAmountMinor ?: 0L) > 0L && (parsedContributionMinor ?: 0L) > 0L) {
+            val periods = parsedCreateAmountMinor!!.toDouble() / parsedContributionMinor!!.toDouble()
+            kotlin.math.ceil(if (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY) periods / 4.345 else periods).toInt().coerceAtLeast(1)
+        } else null
         FinanceEntryBottomSheet(
             onDismissRequest = { showCreate = false },
             title = {
@@ -881,23 +888,37 @@ fun FinancialPlansScreen(
                                 }
                             }
                         }
-                        Text("Contribution plan", style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_WEEKLY },
-                                label = { Text("Weekly") })
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_MONTHLY },
-                                label = { Text("Monthly") })
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_FLEXIBLE,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_FLEXIBLE },
-                                label = { Text("Flexible") })
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_ONE_TIME,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_ONE_TIME },
-                                label = { Text("One-time") })
+                        Text("CONTRIBUTION PLAN", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                FinancialRecord.CONTRIBUTION_WEEKLY to "Weekly",
+                                FinancialRecord.CONTRIBUTION_MONTHLY to "Monthly",
+                                FinancialRecord.CONTRIBUTION_FLEXIBLE to "Flexible",
+                                FinancialRecord.CONTRIBUTION_ONE_TIME to "Once"
+                            ).forEach { (method, label) ->
+                                val selected = contributionMethod == method
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
+                                        contributionMethod = method
+                                        validationError = null
+                                    },
+                                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Text(label, Modifier.padding(vertical = 11.dp, horizontal = 1.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                         if (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY ||
                             contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) {
@@ -920,6 +941,15 @@ fun FinancialPlansScreen(
                                 "Planning only—TrackIt will not move money automatically. Record each contribution when it happens.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (estimatedMonths != null &&
+                            contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
+                            Text(
+                                "~" + estimatedMonths + (if (estimatedMonths == 1) " month" else " mos") + " to reach your goal at this pace",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
