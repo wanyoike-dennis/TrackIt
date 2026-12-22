@@ -289,7 +289,6 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
         .filter { it.type == FinancialRecord.SAVINGS_ACCOUNT }
         .sumOf { it.currentMinor }
     val totalSavingsBalance = savingsContributions + flexibleSavingsBalance
-    val savingsGoalCount = savingsGoals.size
     val debtsIOwe = uiState.financialRecords
         .filter { it.type == FinancialRecord.DEBT_I_OWE }
     val debtsOwedToMe = uiState.financialRecords
