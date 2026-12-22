@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,6 +155,16 @@ fun TransactionEntryScreen(
     var allowanceExpanded by remember { mutableStateOf(false) }
 
     val isIncome = type == MoneyTransaction.INCOME
+    val eligibleAccounts = accounts.filter { account ->
+        !account.archived && (
+            isIncome || (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
+        )
+    }
+    LaunchedEffect(eligibleAccounts, selectedAccountId) {
+        if (selectedAccountId != null && eligibleAccounts.none { it.id == selectedAccountId }) {
+            selectedAccountId = null
+        }
+    }
     val dateLabel = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(dateEpochMillis))
     val categoryType = if (isIncome) ExpenseCategory.INCOME else ExpenseCategory.EXPENSE
     // Main categories and subcategories are both valid transaction choices.
@@ -633,13 +644,6 @@ fun TransactionEntryScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val activeAccounts = accounts.filter { !it.archived }
-                    val eligibleAccounts = activeAccounts.filter { account ->
-                        isIncome || (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
-                    }
-                    if (selectedAccountId != null && eligibleAccounts.none { it.id == selectedAccountId }) {
-                        selectedAccountId = null
-                    }
                     val selectedAccount = eligibleAccounts.firstOrNull { it.id == selectedAccountId }
                     val selectedBalance = selectedAccount?.let { accountBalancesMinor[it.id] ?: it.openingBalanceMinor } ?: 0L
                     Text(if (isIncome) "Received in" else "Paid from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
