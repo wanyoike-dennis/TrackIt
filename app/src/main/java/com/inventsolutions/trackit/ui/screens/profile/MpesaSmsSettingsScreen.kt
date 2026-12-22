@@ -17,6 +17,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.inventsolutions.trackit.data.local.ExpenseCategory
@@ -52,6 +55,7 @@ import java.util.Locale
 import java.math.BigDecimal
 import com.inventsolutions.trackit.data.local.PendingMpesaTransaction
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MpesaSmsSettingsScreen(
     budgets: List<MonthlyBudget>,
@@ -101,61 +105,71 @@ fun MpesaSmsSettingsScreen(
         var reviewType by remember(selectedPending.id) {
             mutableStateOf(if (selectedPending.type == "TRANSFER") MoneyTransaction.EXPENSE else selectedPending.type)
         }
-        if (treatAsTransfer) {
-            BankTransferReviewScreen(
-                pending = selectedPending,
-                accounts = accounts,
-                accountBalancesMinor = accountBalancesMinor,
-                isSaving = isSaving,
-                errorMessage = errorMessage,
-                onClearError = onClearError,
-                onApprove = onApprovePendingTransfer,
-                onSwitchToExpense = { treatAsTransfer = false },
-                onDismiss = { selectedPendingId = null }
-            )
-            return
-        }
-        TransactionEntryScreen(
-            type = reviewType,
-            isSaving = isSaving,
-            errorMessage = errorMessage,
-            budgets = budgets,
-            transactions = transactions,
-            expenseCategories = expenseCategories,
-            allowances = allowances,
-            accounts = accounts,
-            accountBalancesMinor = accountBalancesMinor,
-            initialAmountMinor = selectedPending.amountMinor,
-            initialDescription = selectedPending.description,
-            initialDateEpochMillis = selectedPending.dateEpochMillis,
-            initialPaymentMethod = when (selectedPending.source) { PendingMpesaTransaction.SOURCE_KCB, PendingMpesaTransaction.SOURCE_IM -> "Bank"; else -> "M-Pesa" },
-            screenTitle = "Review ${selectedPending.source} transaction",
-            screenSubtitle = "Check and complete the details before adding it to TrackIt.",
-            submitButtonLabel = "Approve & save transaction",
-            onBack = { selectedPendingId = null },
-            onTypeChange = { reviewType = it },
-            onClearError = onClearError,
-            onCreateCategory = onCreateCategory,
-            onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
-                scope.launch {
-                    val saved = onApprovePending(
-                        selectedPending.id,
-                        type,
-                        amountMinor,
-                        category,
-                        description,
-                        paymentMethod,
-                        dateEpochMillis,
-                        allowanceRecordId,
-                        accountId
-                    )
-                    if (saved) {
-                        database.pendingMpesaTransactionDao().deleteById(selectedPending.id)
-                        selectedPendingId = null
+
+        ModalBottomSheet(
+            onDismissRequest = { selectedPendingId = null },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            if (treatAsTransfer) {
+                BankTransferReviewScreen(
+                    pending = selectedPending,
+                    accounts = accounts,
+                    accountBalancesMinor = accountBalancesMinor,
+                    isSaving = isSaving,
+                    errorMessage = errorMessage,
+                    onClearError = onClearError,
+                    onApprove = onApprovePendingTransfer,
+                    onSwitchToExpense = { treatAsTransfer = false },
+                    onDismiss = { selectedPendingId = null }
+                )
+            } else {
+                TransactionEntryScreen(
+                    type = reviewType,
+                    isSaving = isSaving,
+                    errorMessage = errorMessage,
+                    budgets = budgets,
+                    transactions = transactions,
+                    expenseCategories = expenseCategories,
+                    allowances = allowances,
+                    accounts = accounts,
+                    accountBalancesMinor = accountBalancesMinor,
+                    initialAmountMinor = selectedPending.amountMinor,
+                    initialDescription = selectedPending.description,
+                    initialDateEpochMillis = selectedPending.dateEpochMillis,
+                    initialPaymentMethod = when (selectedPending.source) {
+                        PendingMpesaTransaction.SOURCE_KCB, PendingMpesaTransaction.SOURCE_IM -> "Bank"
+                        else -> "M-Pesa"
+                    },
+                    screenTitle = "Review ${selectedPending.source} transaction",
+                    screenSubtitle = "Check and complete the details before adding it to TrackIt.",
+                    submitButtonLabel = "Approve & save transaction",
+                    onBack = { selectedPendingId = null },
+                    onTypeChange = { reviewType = it },
+                    onClearError = onClearError,
+                    onCreateCategory = onCreateCategory,
+                    onSave = { type, amountMinor, category, description, paymentMethod, dateEpochMillis, allowanceRecordId, accountId ->
+                        scope.launch {
+                            val saved = onApprovePending(
+                                selectedPending.id,
+                                type,
+                                amountMinor,
+                                category,
+                                description,
+                                paymentMethod,
+                                dateEpochMillis,
+                                allowanceRecordId,
+                                accountId
+                            )
+                            if (saved) {
+                                database.pendingMpesaTransactionDao().deleteById(selectedPending.id)
+                                selectedPendingId = null
+                            }
+                        }
                     }
-                }
+                )
             }
-        )
+        }
         return
     }
 
