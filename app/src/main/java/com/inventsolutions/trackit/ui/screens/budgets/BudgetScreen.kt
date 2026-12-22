@@ -542,7 +542,7 @@ fun BudgetScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (section == "Goals") "Savings goals" else "Budgets",
+                        if (section == "Goals") "Your goals" else "Your envelopes",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
