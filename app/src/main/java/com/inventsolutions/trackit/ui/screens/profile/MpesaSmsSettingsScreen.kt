@@ -278,7 +278,7 @@ fun MpesaSmsSettingsScreen(
                     )
                 }
                 Switch(
-                    checked = enabled,
+                    checked = enabled && permissionGranted,
                     onCheckedChange = { checked ->
                         if (!checked) {
                             enabled = false
