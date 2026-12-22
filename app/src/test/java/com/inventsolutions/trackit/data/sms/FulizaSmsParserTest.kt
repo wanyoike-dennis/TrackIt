@@ -66,6 +66,16 @@ class FulizaSmsParserTest {
     }
 
     @Test
+    fun fulizaAlertIsNotParsedAsAnOrdinaryMpesaTransaction() {
+        val message = "ULMMF6EMU8 Confirmed. Fuliza M-PESA amount is Ksh 1.00. " +
+            "Access Fee charged Ksh 0.01. Total Fuliza M-PESA outstanding amount is Ksh2091.05 " +
+            "due on 17/01/27."
+
+        assertNotNull(FulizaSmsParser.parse(message, timeZone = kenyaTime))
+        assertNull(MpesaSmsParser.parse(message, kenyaTime))
+    }
+
+    @Test
     fun parsesAvailableLimitAsCreditLimitUpdateNotIncome() {
         val result = FulizaSmsParser.parse(
             "UKIMF1Z67V Confirmed. Your available Fuliza M-PESA limit is Ksh 2,500.00.",
