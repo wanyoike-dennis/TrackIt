@@ -20,10 +20,13 @@ data class RecurringTransaction(
     val nextRunEpochMillis: Long,
     val active: Boolean = true,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
-    val accountId: Long? = null
+    val accountId: Long? = null,
+    val categoryId: Long? = null,
+    val scheduledDayOfMonth: Int? = null
 ) {
     companion object {
         const val WEEKLY = "WEEKLY"
+        const val BIWEEKLY = "BIWEEKLY"
         const val MONTHLY = "MONTHLY"
     }
 }

@@ -20,7 +20,8 @@ data class MoneyTransaction(
     val dateEpochMillis: Long,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val allowanceRecordId: Long? = null,
-    val accountId: Long? = null
+    val accountId: Long? = null,
+    val categoryId: Long? = null
 ) {
     companion object {
         const val INCOME = "INCOME"

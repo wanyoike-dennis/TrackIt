@@ -16,7 +16,7 @@ import org.json.JSONObject
  * credentials, tokens and hardware identifiers are deliberately excluded.
  */
 object TrackItBackupManager {
-    private const val FORMAT_VERSION = 3
+    private const val FORMAT_VERSION = 5
     private const val PROFILE_PREFS = "trackit_personal_profile"
     private const val APPEARANCE_PREFS = "trackit_appearance"
 
@@ -32,11 +32,18 @@ object TrackItBackupManager {
         "recurring_transactions",
         "financial_record_entries",
         "account_transfers",
-        "account_reconciliations"
+        "account_reconciliations",
+        "pending_mpesa_transactions",
+        "mpesa_import_references"
     )
     private val requiredLegacyTables = setOf(
         "expense_categories", "monthly_budgets", "financial_records",
         "transactions", "financial_record_entries"
+    )
+    private val financialTables = setOf(
+        "expense_categories", "monthly_budgets", "financial_records",
+        "financial_accounts", "transactions", "recurring_transactions",
+        "financial_record_entries", "account_transfers", "account_reconciliations"
     )
     private val tables = restoreOrder.toSet()
 
@@ -63,28 +70,34 @@ object TrackItBackupManager {
 
         val sqlDb = database.openHelper.readableDatabase
         val tableData = JSONObject()
-        restoreOrder.forEach { table ->
-            val rows = JSONArray()
-            sqlDb.query("SELECT * FROM $table").use { cursor ->
-                while (cursor.moveToNext()) {
-                    val row = JSONObject()
-                    for (index in 0 until cursor.columnCount) {
-                        val name = cursor.getColumnName(index)
-                        when (cursor.getType(index)) {
-                            Cursor.FIELD_TYPE_NULL -> row.put(name, JSONObject.NULL)
-                            Cursor.FIELD_TYPE_INTEGER -> row.put(name, cursor.getLong(index))
-                            Cursor.FIELD_TYPE_FLOAT -> row.put(name, cursor.getDouble(index))
-                            Cursor.FIELD_TYPE_BLOB -> row.put(
-                                name,
-                                JSONObject().put("__trackitBlobBase64", Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP))
-                            )
-                            else -> row.put(name, cursor.getString(index))
+        sqlDb.beginTransaction()
+        try {
+            restoreOrder.forEach { table ->
+                val rows = JSONArray()
+                sqlDb.query("SELECT * FROM $table").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val row = JSONObject()
+                        for (index in 0 until cursor.columnCount) {
+                            val name = cursor.getColumnName(index)
+                            when (cursor.getType(index)) {
+                                Cursor.FIELD_TYPE_NULL -> row.put(name, JSONObject.NULL)
+                                Cursor.FIELD_TYPE_INTEGER -> row.put(name, cursor.getLong(index))
+                                Cursor.FIELD_TYPE_FLOAT -> row.put(name, cursor.getDouble(index))
+                                Cursor.FIELD_TYPE_BLOB -> row.put(
+                                    name,
+                                    JSONObject().put("__trackitBlobBase64", Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP))
+                                )
+                                else -> row.put(name, cursor.getString(index))
+                            }
                         }
+                        rows.put(row)
                     }
-                    rows.put(row)
                 }
+                tableData.put(table, rows)
             }
-            tableData.put(table, rows)
+            sqlDb.setTransactionSuccessful()
+        } finally {
+            sqlDb.endTransaction()
         }
         root.put("tables", tableData)
         return root.toString(2)
@@ -103,7 +116,8 @@ object TrackItBackupManager {
         }
         require(data.keys().asSequence().all { it in tables }) { "The backup contains an unknown table." }
         if (formatVersion >= 3) {
-            require(tables.all { data.optJSONArray(it) != null }) { "The backup is missing one or more financial data tables." }
+            val requiredTables = if (formatVersion >= 4) tables else financialTables
+            require(requiredTables.all { data.optJSONArray(it) != null }) { "The backup is missing one or more financial data tables." }
             val profile = root.optJSONObject("profile") ?: error("The backup is missing profile information.")
             val appearance = root.optJSONObject("settings")?.optJSONObject("appearance")
                 ?: error("The backup is missing app configuration.")
@@ -111,16 +125,29 @@ object TrackItBackupManager {
             validatePreferences(appearance, appearanceKeys, mapOf("theme_mode" to setOf("system", "light", "dark")))
         }
 
+        val shouldRestorePreferences = formatVersion >= 2
+        val previousProfile = if (shouldRestorePreferences) {
+            readPreferences(context, PROFILE_PREFS, profileKeys)
+        } else null
+        val previousAppearance = if (shouldRestorePreferences) {
+            readPreferences(context, APPEARANCE_PREFS, appearanceKeys)
+        } else null
+
         val sqlDb = database.openHelper.writableDatabase
         var restoredRows = 0
-        sqlDb.beginTransaction()
+        var preferencesUpdateAttempted = false
         try {
+            sqlDb.beginTransaction()
+            try {
             listOf(
                 "account_reconciliations", "account_transfers", "financial_record_entries", "recurring_transactions",
                 "transactions", "financial_records", "monthly_budgets",
-                "expense_categories", "financial_accounts"
+                "expense_categories", "financial_accounts",
+                "pending_mpesa_transactions", "mpesa_import_references"
             ).forEach { table ->
-                if (table != "recurring_transactions" || data.has(table)) {
+                val isLegacyOptionalTable = table == "recurring_transactions"
+                val isNewImportTable = table == "pending_mpesa_transactions" || table == "mpesa_import_references"
+                if ((!isLegacyOptionalTable || data.has(table)) && (!isNewImportTable || data.has(table))) {
                     sqlDb.delete(table, null, null)
                 }
             }
@@ -150,6 +177,20 @@ object TrackItBackupManager {
                             else -> error("Backup contains an unsupported value.")
                         }
                     }
+                    // Older backups predate category hierarchy and stable category links.
+                    // Supply compatible defaults so they remain restorable after schema upgrades.
+                    when (table) {
+                        "expense_categories" -> {
+                            if (!values.containsKey("transactionType")) values.put("transactionType", "EXPENSE")
+                            if (!values.containsKey("parentCategoryId")) values.putNull("parentCategoryId")
+                            if (!values.containsKey("iconKey")) values.put("iconKey", "category")
+                            if (!values.containsKey("isActive")) values.put("isActive", 1)
+                            if (!values.containsKey("isSystem")) values.put("isSystem", 0)
+                        }
+                        "transactions", "recurring_transactions" -> {
+                            if (!values.containsKey("categoryId")) values.putNull("categoryId")
+                        }
+                    }
                     require(values.size() > 0) { "Backup contains an empty row." }
                     require(sqlDb.insert(table, SQLiteDatabase.CONFLICT_ABORT, values) != -1L) {
                         "Could not restore $table."
@@ -157,26 +198,81 @@ object TrackItBackupManager {
                     restoredRows++
                 }
             }
-            sqlDb.setTransactionSuccessful()
-        } finally {
-            sqlDb.endTransaction()
+
+            // Older backups contain category names but not category IDs. Rebuild links
+            // from the restored names without changing the original transaction records.
+            sqlDb.execSQL("""
+                INSERT OR IGNORE INTO expense_categories
+                (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis)
+                SELECT category, lower(trim(category)), type, NULL, 'category', 1, 0,
+                       CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM transactions
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+                GROUP BY type, lower(trim(category))
+            """.trimIndent())
+            sqlDb.execSQL("""
+                INSERT OR IGNORE INTO expense_categories
+                (name, normalizedName, transactionType, parentCategoryId, iconKey, isActive, isSystem, createdAtEpochMillis)
+                SELECT category, lower(trim(category)), type, NULL, 'category', 1, 0,
+                       CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM recurring_transactions
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+                GROUP BY type, lower(trim(category))
+            """.trimIndent())
+            sqlDb.execSQL("""
+                UPDATE transactions SET categoryId = (
+                    SELECT id FROM expense_categories
+                    WHERE transactionType = transactions.type
+                      AND normalizedName = lower(trim(transactions.category))
+                    LIMIT 1
+                )
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+            """.trimIndent())
+            sqlDb.execSQL("""
+                UPDATE recurring_transactions SET categoryId = (
+                    SELECT id FROM expense_categories
+                    WHERE transactionType = recurring_transactions.type
+                      AND normalizedName = lower(trim(recurring_transactions.category))
+                    LIMIT 1
+                )
+                WHERE trim(category) != '' AND type IN ('EXPENSE', 'INCOME')
+            """.trimIndent())
+
+                // SharedPreferences and SQLite cannot participate in one native transaction.
+                // Apply preferences before committing SQLite, then compensate with the
+                // captured values if either preference write or the DB commit fails.
+                if (shouldRestorePreferences) {
+                    preferencesUpdateAttempted = true
+                    require(writePreferences(context, PROFILE_PREFS, profileKeys, root.getJSONObject("profile"))) {
+                        "Profile information could not be saved."
+                    }
+                    val appearance = root.getJSONObject("settings").getJSONObject("appearance")
+                    require(writePreferences(context, APPEARANCE_PREFS, appearanceKeys, appearance)) {
+                        "App appearance settings could not be saved."
+                    }
+                }
+                sqlDb.setTransactionSuccessful()
+            } finally {
+                sqlDb.endTransaction()
+            }
+        } catch (failure: Throwable) {
+            if (preferencesUpdateAttempted) {
+                val preferencesRolledBack = runCatching {
+                    writePreferences(context, PROFILE_PREFS, profileKeys, previousProfile!!) &&
+                        writePreferences(context, APPEARANCE_PREFS, appearanceKeys, previousAppearance!!)
+                }.getOrDefault(false)
+                if (!preferencesRolledBack) {
+                    failure.addSuppressed(
+                        IllegalStateException("The financial database restore was rolled back, but previous app preferences could not be fully recovered.")
+                    )
+                }
+            }
+            throw failure
         }
 
         // The restore uses direct SQLite writes instead of Room DAOs. Explicitly
-        // refresh Room observers so active screens receive the restored data now.
+        // refresh Room observers only after both stores have been updated.
         database.invalidationTracker.refreshAsync()
-
-        // Version 1 backups did not contain profile or app preferences.
-        // Keep the current values when importing those older files.
-        if (formatVersion >= 2) {
-            require(writePreferences(context, PROFILE_PREFS, profileKeys, root.getJSONObject("profile"))) {
-                "Financial records were restored, but profile information could not be saved."
-            }
-            val appearance = root.getJSONObject("settings").getJSONObject("appearance")
-            require(writePreferences(context, APPEARANCE_PREFS, appearanceKeys, appearance)) {
-                "Financial records were restored, but app appearance settings could not be saved."
-            }
-        }
         return restoredRows
     }
 

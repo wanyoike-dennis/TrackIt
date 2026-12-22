@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,21 +34,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.inventsolutions.trackit.ui.theme.TrackItAmber
-import com.inventsolutions.trackit.ui.theme.TrackItEmerald
-import com.inventsolutions.trackit.ui.theme.TrackItNavy
+import com.inventsolutions.trackit.ui.components.TrackItIcon
+import com.inventsolutions.trackit.R
 
 private const val PROFILE_PREFS = "trackit_personal_profile"
 
 @Composable
-fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = false) {
+fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = false, embedded: Boolean = false) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
     var fullName by remember { mutableStateOf(preferences.getString("full_name", "").orEmpty()) }
@@ -90,19 +89,18 @@ fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = fals
         )
     } else {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(if (embedded) 10.dp else 16.dp)
         ) {
-            Row(Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("‹  Back") }
+            if (!embedded) {
+                Row(Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onBack) { Text("‹  Back") }
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (!embedded) {
                 Text("Personal information", style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold)
-                Text("Add the details you want TrackIt to display with your profile.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ProfileField("Full name", fullName, { fullName = it; error = null }, "Enter your name")
             ProfileField("Email address", email, { email = it; error = null }, "name@example.com",
@@ -110,9 +108,11 @@ fun PersonalInformationScreen(onBack: () -> Unit, isInitialSetup: Boolean = fals
             ProfileField("Phone number", phone, { phone = it; error = null }, "+254 7XX XXX XXX",
                 keyboardType = KeyboardType.Phone)
             ProfileField("Location", location, { location = it; error = null }, "Town or city")
-            Text("These details are stored locally on this device. They are not used to sign in or verify an account.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!embedded) {
+                Text("These details are stored locally on this device. They are not used to sign in or verify an account.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (error != null) {
                 Text(error!!, color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
@@ -140,97 +140,94 @@ private fun InitialProfileSetup(
     error: String?,
     onSave: () -> Unit
 ) {
+    var optionalDetailsExpanded by remember { mutableStateOf(false) }
+    val initials = fullName.trim().split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifBlank { "?" }
+
     Column(
         modifier = Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(
-                modifier = Modifier.size(42.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = TrackItEmerald
+                modifier = Modifier.size(38.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary
             ) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text("T", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("T", color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("TrackIt", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground)
-                Text("PERSONAL FINANCE", fontSize = 9.sp, letterSpacing = 1.5.sp,
+                Text("PERSONAL FINANCE", fontSize = 9.sp, letterSpacing = 1.3.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.weight(1f))
-            Surface(shape = CircleShape, color = TrackItEmerald.copy(alpha = 0.10f)) {
-                Text("WELCOME", modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                    color = TrackItEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp)
-            }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .background(
-                    brush = Brush.linearGradient(listOf(TrackItNavy, Color(0xFF174B40))),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(shape = RoundedCornerShape(9.dp), color = TrackItAmber.copy(alpha = 0.16f)) {
-                Text("LET’S GET YOU STARTED",
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = TrackItAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            Surface(
+                modifier = Modifier.size(54.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
             }
-            Text("Your money.\nYour picture.", color = Color.White,
-                fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Set up your profile so your financial space feels like yours from day one.",
-                color = Color(0xFFD0D9E2), style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 22.sp)
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Surface(modifier = Modifier.size(28.dp), shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.12f)) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text("1", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Profile details", color = Color.White, fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.labelMedium)
-                    Text("One quick step before your dashboard",
-                        color = Color(0xFFB8C7C7), fontSize = 11.sp)
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Welcome to TrackIt", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text("A clearer view of your money starts here.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("A little about you", style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Text("Your name is the only required detail. Everything else is optional.",
+            Text("What should we call you?", style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+            Text("Your name is all we need. You can add more details later.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            ProfileField("FULL NAME", fullName, onFullNameChange, "e.g. Dennis Njoroge")
-            ProfileField("EMAIL ADDRESS", email, onEmailChange, "you@example.com",
-                keyboardType = KeyboardType.Email)
-            ProfileField("PHONE NUMBER", phone, onPhoneChange, "+254 7XX XXX XXX",
-                keyboardType = KeyboardType.Phone)
-            ProfileField("LOCATION", location, onLocationChange, "Town or city")
+        ProfileField("FULL NAME", fullName, onFullNameChange, "e.g. Dennis Njoroge")
+
+        TextButton(
+            onClick = { optionalDetailsExpanded = !optionalDetailsExpanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (optionalDetailsExpanded) "−  Hide optional details" else "+  Add optional details",
+                fontWeight = FontWeight.SemiBold)
+        }
+
+        if (optionalDetailsExpanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ProfileField("EMAIL ADDRESS", email, onEmailChange, "you@example.com",
+                    keyboardType = KeyboardType.Email)
+                ProfileField("PHONE NUMBER", phone, onPhoneChange, "+254 7XX XXX XXX",
+                    keyboardType = KeyboardType.Phone)
+                ProfileField("LOCATION", location, onLocationChange, "Town or city")
+            }
         }
 
         if (error != null) {
-            Surface(shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
                 Text(error, modifier = Modifier.padding(13.dp),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodySmall)
@@ -239,20 +236,25 @@ private fun InitialProfileSetup(
 
         Button(
             onClick = onSave,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TrackItEmerald)
+            enabled = fullName.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         ) {
-            Text("Save profile and continue", fontWeight = FontWeight.Bold,
-                fontSize = 15.sp)
+            Text("Get started", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Spacer(Modifier.width(8.dp))
-            Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("→", fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
 
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text("🔒", fontSize = 12.sp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            TrackItIcon(R.drawable.ic_lucide_lock, "Private on this device",
+                size = 15.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(7.dp))
             Text("Your profile details stay on this device.",
                 style = MaterialTheme.typography.labelSmall,
@@ -260,7 +262,6 @@ private fun InitialProfileSetup(
         }
     }
 }
-
 @Composable
 private fun ProfileField(
     label: String,
@@ -282,7 +283,7 @@ private fun ProfileField(
             shape = RoundedCornerShape(15.dp),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = TrackItEmerald,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface

@@ -17,7 +17,7 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = TrackItSurfaceLight,
     secondaryContainer = TrackItSurfaceVariantLight,
     onSecondaryContainer = TrackItNavy,
-    tertiary = TrackItAmber,
+    tertiary = Color(0xFF8A4B08),
     onTertiary = TrackItNavy,
     tertiaryContainer = TrackItAmberTint,
     onTertiaryContainer = TrackItNavy,
@@ -31,35 +31,35 @@ private val LightColorScheme = lightColorScheme(
     onSurface = TrackItTextLight,
     surfaceVariant = TrackItSurfaceVariantLight,
     onSurfaceVariant = TrackItTextMutedLight,
-    outline = TrackItOutlineLight,
-    outlineVariant = TrackItSurfaceVariantLight
+    outline = Color(0xFF8A94A6),
+    outlineVariant = TrackItOutlineLight
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = TrackItEmeraldLight,
-    onPrimary = TrackItNavy,
-    primaryContainer = TrackItEmeraldDark,
-    onPrimaryContainer = TrackItSurfaceLight,
-    secondary = TrackItTextDark,
-    onSecondary = TrackItNavy,
-    secondaryContainer = TrackItNavySurface,
-    onSecondaryContainer = TrackItTextDark,
+    primary = Color(0xFF10B981),
+    onPrimary = Color(0xFF032117),
+    primaryContainer = Color(0xFF064E3B),
+    onPrimaryContainer = Color(0xFFD1FAE5),
+    secondary = Color(0xFF34D399),
+    onSecondary = Color(0xFF032117),
+    secondaryContainer = Color(0xFF1E293B),
+    onSecondaryContainer = Color(0xFFF8FAFC),
     tertiary = TrackItAmber,
-    onTertiary = TrackItNavy,
-    tertiaryContainer = TrackItNavySurface,
+    onTertiary = Color(0xFF0B101B),
+    tertiaryContainer = Color(0xFF3B2A13),
     onTertiaryContainer = TrackItAmberTint,
     error = Color(0xFFFF8A8A),
-    onError = TrackItNavy,
-    errorContainer = TrackItExpenseTintDark,
-    onErrorContainer = TrackItTextDark,
-    background = TrackItBackgroundDark,
-    onBackground = TrackItTextDark,
-    surface = TrackItSurfaceDark,
-    onSurface = TrackItTextDark,
-    surfaceVariant = TrackItSurfaceVariantDark,
-    onSurfaceVariant = TrackItTextMutedDark,
-    outline = TrackItOutlineDark,
-    outlineVariant = TrackItNavySurface
+    onError = Color(0xFF0B101B),
+    errorContainer = Color(0xFF44262D),
+    onErrorContainer = Color(0xFFFEE2E2),
+    background = Color(0xFF0B101B),
+    onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF151D2E),
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF475569),
+    outlineVariant = Color(0xFF263248)
 )
 
 @Composable
@@ -71,7 +71,7 @@ fun TrackItTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = FinanceTypography,
         content = content
     )
 }

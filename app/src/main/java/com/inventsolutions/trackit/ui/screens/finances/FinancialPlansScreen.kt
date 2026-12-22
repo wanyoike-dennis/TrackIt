@@ -1,5 +1,7 @@
 package com.inventsolutions.trackit.ui.screens.finances
 
+import android.app.DatePickerDialog
+import androidx.compose.ui.platform.LocalContext
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
@@ -14,15 +16,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +43,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,6 +63,7 @@ import com.inventsolutions.trackit.data.local.FinancialRecord
 import com.inventsolutions.trackit.data.local.FinancialAccount
 import com.inventsolutions.trackit.data.local.FinancialRecordEntry
 import com.inventsolutions.trackit.data.local.MoneyTransaction
+import com.inventsolutions.trackit.data.sms.FulizaDebtCalculator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Calendar
@@ -73,16 +86,17 @@ fun FinancialPlansScreen(
     entries: List<FinancialRecordEntry>,
     transactions: List<MoneyTransaction>,
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     errorMessage: String?,
     onBackToHome: () -> Unit,
-    onAdd: (type: String, title: String, targetMinor: Long, dueDateEpochMillis: Long?, notes: String, savingsCategory: String, contributionMethod: String, plannedContributionMinor: Long) -> Unit,
+    onAdd: (type: String, title: String, targetMinor: Long, dueDateEpochMillis: Long?, notes: String, savingsCategory: String, contributionMethod: String, plannedContributionMinor: Long, currentMinor: Long) -> Unit,
     onAddProgress: (FinancialRecord, Long, String, Long?) -> Unit,
     onWithdraw: (FinancialRecord, Long, String, Long?) -> Unit,
     onEdit: (FinancialRecord) -> Unit,
     onDelete: (Long) -> Unit,
     onClearError: () -> Unit
 ) {
-    var section by remember { mutableStateOf(FinanceSection.SAVINGS) }
+    var section by remember { mutableStateOf(FinanceSection.DEBTS) }
     var showCreate by remember { mutableStateOf(false) }
     var progressRecord by remember { mutableStateOf<FinancialRecord?>(null) }
     var withdrawalRecord by remember { mutableStateOf<FinancialRecord?>(null) }
@@ -91,9 +105,13 @@ fun FinancialPlansScreen(
     var historyRecord by remember { mutableStateOf<FinancialRecord?>(null) }
     var debtFilter by remember { mutableStateOf("All") }
     var debtSearch by remember { mutableStateOf("") }
+    var showFulizaSetup by remember { mutableStateOf(false) }
+    var showSettledDebts by remember { mutableStateOf(false) }
 
     val debtsOwedToMe = records.filter { it.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE) }
     val debtsIOwe = records.filter { it.type == FinancialRecord.DEBT_I_OWE }
+    val fulizaFacility = records.firstOrNull { it.type == FinancialRecord.FULIZA_FACILITY }
+    val fulizaOutstanding = fulizaFacility?.currentMinor ?: 0L
     val savings = records.filter { it.type == FinancialRecord.SAVINGS_GOAL }
     val savingsAccounts = records.filter { it.type == FinancialRecord.SAVINGS_ACCOUNT }
     val allowances = records.filter { it.type == FinancialRecord.ALLOWANCE }
@@ -113,9 +131,22 @@ fun FinancialPlansScreen(
     val savedTotal = (savings + savingsAccounts).sumOf { it.currentMinor }
     val savingsTarget = savings.sumOf { it.targetMinor }
     val savingsProgress = if (savingsTarget > 0L) (savings.sumOf { it.currentMinor }.toFloat() / savingsTarget).coerceIn(0f, 1f) else 0f
-    val owedToMe = debtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
-    val iOwe = debtsIOwe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
-    val allowanceLeft = allowances.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+    val activeDebtsOwedToMe = debtsOwedToMe.filter { it.targetMinor > it.currentMinor }
+    val activeDebtsIOwe = debtsIOwe.filter { it.targetMinor > it.currentMinor }
+    val owedToMe = activeDebtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+    val iOwe = activeDebtsIOwe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) } + fulizaOutstanding
+    // Hero counts represent personal debt records. Fuliza is shown separately as a
+    // credit facility, and unpaid client work remains identified by its own card label.
+    val debtsToCollectCount = activeDebtsOwedToMe.count { it.type == FinancialRecord.DEBT_OWED_TO_ME }
+    val debtsToRepayCount = activeDebtsIOwe.size
+    val netDebt = iOwe - owedToMe
+    val allowanceLimit = allowances.sumOf { it.targetMinor }
+    val allowanceSpent = allowances.sumOf { it.currentMinor }
+    val allowanceLeft = (allowanceLimit - allowanceSpent).coerceAtLeast(0L)
+    val allowanceProgress = if (allowanceLimit > 0L)
+        (allowanceSpent.toFloat() / allowanceLimit).coerceIn(0f, 1f) else 0f
+    val allowanceUsedPercent = if (allowanceLimit > 0L)
+        (allowanceSpent.toDouble() / allowanceLimit * 100).toInt() else 0
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -123,15 +154,21 @@ fun FinancialPlansScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("MONEY PLANS", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("Give your money a purpose.", style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold)
-                    Text("Small steps. Clear progress. Less money stress.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Money",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                FinanceInlineTabs(
+                    selected = section,
+                    onSelected = { section = it }
+                )
             }
         }
 
@@ -157,9 +194,9 @@ fun FinancialPlansScreen(
                             )
                             Text(
                                 when (section) {
-                                    FinanceSection.DEBTS -> financeKes(iOwe)
+                                    FinanceSection.DEBTS -> financeKes(kotlin.math.abs(netDebt))
                                     FinanceSection.SAVINGS -> financeKes(savedTotal)
-                                    FinanceSection.ALLOWANCE -> financeKes(allowances.sumOf { it.currentMinor })
+                                    FinanceSection.ALLOWANCE -> financeKes(allowanceLeft)
                                 },
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -167,9 +204,16 @@ fun FinancialPlansScreen(
                             )
                             Text(
                                 when (section) {
-                                    FinanceSection.DEBTS -> "Still to repay · excludes money owed to you"
-                                    FinanceSection.SAVINGS -> "Across ${savings.size + savingsAccounts.size} savings spaces"
-                                    FinanceSection.ALLOWANCE -> "Spent across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
+                                    FinanceSection.DEBTS -> when {
+                                        netDebt > 0L -> "Net debt · you owe"
+                                        netDebt < 0L -> "Net position · you are owed"
+                                        else -> "Net position · balanced"
+                                    }
+                                    FinanceSection.SAVINGS -> {
+                                        val spaceCount = savings.size + savingsAccounts.size
+                                        "Across $spaceCount ${if (spaceCount == 1) "savings space" else "savings spaces"}"
+                                    }
+                                    FinanceSection.ALLOWANCE -> "left across ${allowances.size} ${if (allowances.size == 1) "allowance" else "allowances"}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -189,19 +233,32 @@ fun FinancialPlansScreen(
                         }
                     }
                     if (section == FinanceSection.SAVINGS) {
-                        LinearProgressIndicator(
-                            progress = { savingsProgress },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${(savingsProgress * 100).toInt()}% of target",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("${financeKes((savingsTarget - savings.sumOf { it.currentMinor }).coerceAtLeast(0L))} to go",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        if (savingsTarget > 0L) {
+                            LinearProgressIndicator(
+                                progress = { savingsProgress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${(savingsProgress * 100).toInt()}% of goal targets",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("${financeKes((savingsTarget - savings.sumOf { it.currentMinor }).coerceAtLeast(0L))} to go",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        } else {
+                            TextButton(
+                                onClick = { showCreate = true },
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    "No target yet · Set goal",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                     if (section == FinanceSection.DEBTS) {
@@ -210,23 +267,28 @@ fun FinancialPlansScreen(
                                 modifier = Modifier.weight(1f),
                                 label = "Owed to you",
                                 value = financeKes(owedToMe),
-                                hint = "${debtsOwedToMe.size} ${if (debtsOwedToMe.size == 1) "debt" else "debts"} to collect",
+                                hint = "$debtsToCollectCount to collect",
                                 valueColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             HeroMetric(
                                 modifier = Modifier.weight(1f),
                                 label = "You owe",
                                 value = financeKes(iOwe),
-                                hint = "${debtsIOwe.size} ${if (debtsIOwe.size == 1) "debt" else "debts"} to repay",
+                                hint = "$debtsToRepayCount to repay",
                                 valueColor = MaterialTheme.colorScheme.error
                             )
                         }
                     }
-                    if (section == FinanceSection.ALLOWANCE) {
+                    if (section == FinanceSection.ALLOWANCE && allowanceLimit > 0L) {
+                        LinearProgressIndicator(
+                            progress = { allowanceProgress },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
+                        )
                         Text(
-                            if (allowanceLeft > 0L) "${financeKes(allowanceLeft)} left in your allowance plans"
-                            else "Your allowance plans are used up.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "${financeKes(allowanceLeft)} left · $allowanceUsedPercent% used",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
@@ -235,46 +297,26 @@ fun FinancialPlansScreen(
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinanceTab("Debts", R.drawable.ic_lucide_repeat, section == FinanceSection.DEBTS, Modifier.weight(1f)) { section = FinanceSection.DEBTS }
-                FinanceTab("Savings", R.drawable.ic_lucide_piggy_bank, section == FinanceSection.SAVINGS, Modifier.weight(1f)) { section = FinanceSection.SAVINGS }
-                FinanceTab("Allowance", R.drawable.ic_lucide_dollar_sign, section == FinanceSection.ALLOWANCE, Modifier.weight(1f)) { section = FinanceSection.ALLOWANCE }
-            }
-        }
-
-        item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         when (section) {
-                            FinanceSection.DEBTS -> "Debt tracker"
+                            FinanceSection.DEBTS -> "Your debts"
                             FinanceSection.SAVINGS -> "Your savings"
-                            FinanceSection.ALLOWANCE -> "Spending limits"
+                            FinanceSection.ALLOWANCE -> "Your allowances"
                         },
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        when (section) {
-                            FinanceSection.DEBTS -> "Know what is coming in and what must go out."
-                            FinanceSection.SAVINGS -> "Save freely or work towards a specific goal."
-                            FinanceSection.ALLOWANCE -> "A limit, not extra money. Record each purchase here or as an expense—never both."
-                        },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-                Button(
-                    onClick = { showCreate = true },
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        when (section) {
-                            FinanceSection.DEBTS -> "Debt"
-                            FinanceSection.SAVINGS -> "Savings"
-                            FinanceSection.ALLOWANCE -> "Allowance"
-                        }
-                    )
+                if (section != FinanceSection.SAVINGS) {
+                    Button(
+                        onClick = { showCreate = true },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (section == FinanceSection.DEBTS) "Debt" else "Allowance")
+                    }
                 }
             }
         }
@@ -292,6 +334,74 @@ fun FinancialPlansScreen(
         }
 
         if (section == FinanceSection.DEBTS) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("FULIZA M-PESA", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp)
+                                Text("Overdraft facility", style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                            Text("OVERDRAFT · NOT CASH", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (fulizaFacility == null) {
+                            Text("Set your assigned Fuliza limit to start tracking borrowing and repayments.",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { showFulizaSetup = true }) { Text("Set limit") }
+                            }
+                        } else {
+                            val limit = fulizaFacility.targetMinor
+                            val availableLimit = FulizaDebtCalculator.unusedLimit(limit, fulizaOutstanding)
+                            val usedFraction = if (limit > 0L) (fulizaOutstanding.toFloat() / limit).coerceIn(0f, 1f) else 0f
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("OUTSTANDING DEBT", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(financeKes(fulizaOutstanding), style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.ExtraBold)
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("CREDIT LIMIT", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(financeKes(limit), style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            LinearProgressIndicator(
+                                progress = { usedFraction },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                                color = MaterialTheme.colorScheme.error,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Unused credit limit · not cash", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(financeKes(availableLimit),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            if (fulizaOutstanding > limit && limit > 0L) {
+                                Text("Outstanding debt is above the saved credit limit.",
+                                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { editRecord = fulizaFacility }) { Text("Set limit") }
+                                TextButton(onClick = { historyRecord = fulizaFacility }) { Text("Activity") }
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 OutlinedTextField(
                     value = debtSearch,
@@ -321,7 +431,7 @@ fun FinancialPlansScreen(
             val activeDebts = filteredDebts.filter { it.targetMinor > it.currentMinor }
             val settledDebts = filteredDebts.filter { it.targetMinor <= it.currentMinor }
 
-            if (debtsIOwe.isEmpty() && debtsOwedToMe.isEmpty()) {
+            if (debtsIOwe.isEmpty() && debtsOwedToMe.isEmpty() && fulizaFacility == null) {
                 item {
                     EmptyFinanceRecordsCard(
                         title = "Start with a clear picture",
@@ -331,7 +441,7 @@ fun FinancialPlansScreen(
                         onAction = { showCreate = true }
                     )
                 }
-            } else if (filteredDebts.isEmpty()) {
+            } else if (filteredDebts.isEmpty() && fulizaFacility == null) {
                 item {
                     Text(
                         if (debtSearch.isNotBlank()) "No debts match your search."
@@ -349,8 +459,15 @@ fun FinancialPlansScreen(
                             letterSpacing = 1.sp)
                     }
                     items(activeDebts, key = { "debt-${it.id}" }) { record ->
+                        val counterpart = (if (record.type == FinancialRecord.DEBT_I_OWE) debtsOwedToMe else debtsIOwe)
+                            .firstOrNull { it.title.equals(record.title, ignoreCase = true) && it.targetMinor > it.currentMinor }
+                        val thisRemaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
+                        val otherRemaining = counterpart?.let { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
+                        val offsetLabel = if (otherRemaining != null && otherRemaining == thisRemaining)
+                            "Net KSh 0 with ${record.title}" else null
                         DebtRecordRow(
                             record = record,
+                            netOffsetLabel = offsetLabel,
                             onOpen = { historyRecord = record },
                             onProgress = { progressRecord = record },
                             onEdit = { editRecord = record },
@@ -361,24 +478,36 @@ fun FinancialPlansScreen(
                 }
                 if (settledDebts.isNotEmpty()) {
                     item {
-                        Text("SETTLED", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { showSettledDebts = !showSettledDebts }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Settled (${settledDebts.size})", modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                            Text(if (showSettledDebts) "⌃" else "⌄",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    items(settledDebts, key = { "debt-${it.id}" }) { record ->
-                        DebtRecordRow(
-                            record = record,
-                            isSettledStyle = true,
-                            onOpen = { historyRecord = record },
-                            onProgress = { progressRecord = record },
-                            onEdit = { editRecord = record },
-                            onHistory = { historyRecord = record },
-                            onDelete = { deleteRecord = record }
-                        )
+                    if (showSettledDebts) {
+                        items(settledDebts, key = { "debt-${it.id}" }) { record ->
+                            DebtRecordRow(
+                                record = record,
+                                isSettledStyle = true,
+                                onOpen = { historyRecord = record },
+                                onProgress = { progressRecord = record },
+                                onEdit = { editRecord = record },
+                                onHistory = { historyRecord = record },
+                                onDelete = { deleteRecord = record }
+                            )
+                        }
                     }
                 }
             }
-        } else if (visibleRecords.isEmpty()) {
+        } else if (visibleRecords.isEmpty() && section == FinanceSection.ALLOWANCE) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -424,6 +553,7 @@ fun FinancialPlansScreen(
                         onProgress = { progressRecord = record },
                         onHistory = { historyRecord = record },
                         onWithdraw = { withdrawalRecord = record },
+                        onEdit = { editRecord = record },
                         onDelete = { deleteRecord = record }
                     )
                 } else {
@@ -439,6 +569,41 @@ fun FinancialPlansScreen(
             }
         }
 
+        if (section == FinanceSection.SAVINGS) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { showCreate = true },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Add goal", style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold)
+                            Text("Give your savings a target to work towards",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TrackItIcon(R.drawable.ic_lucide_chevron_right, null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("●", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
@@ -448,47 +613,180 @@ fun FinancialPlansScreen(
         }
     }
 
+    if (showFulizaSetup) {
+        var limit by remember { mutableStateOf("") }
+        var openingDebt by remember { mutableStateOf("0") }
+        var validationError by remember { mutableStateOf<String?>(null) }
+        FinanceBottomSheet(
+            onDismissRequest = { showFulizaSetup = false },
+            title = { Text("Set your Fuliza limit", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter the credit limit Safaricom assigned to you. This is a borrowing limit, not money in your account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = limit,
+                        onValueChange = { limit = it; validationError = null },
+                        label = { Text("Fuliza credit limit (KSh)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = openingDebt,
+                        onValueChange = { openingDebt = it; validationError = null },
+                        label = { Text("Current outstanding debt (KSh)") },
+                        supportingText = { Text("Enter zero if you have not borrowed yet.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (validationError != null) Text(validationError!!, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val parsed = limit.trim().replace(",", "").toBigDecimalOrNull()
+                    val minor = parsed?.let { runCatching {
+                        it.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                    }.getOrNull() }
+                    val openingDebtMinor = openingDebt.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+                        runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+                    }
+                    if (minor == null || minor <= 0L) {
+                        validationError = "Enter a credit limit greater than zero."
+                    } else if (openingDebtMinor == null || openingDebtMinor < 0L) {
+                        validationError = "Enter a valid current outstanding debt (zero or more)."
+                    } else {
+                        onAdd(
+                            FinancialRecord.FULIZA_FACILITY, "Fuliza M-PESA", minor, null,
+                            "Credit facility only. Not cash, income or available account money.",
+                            FinancialRecord.SAVINGS_GENERAL, FinancialRecord.CONTRIBUTION_FLEXIBLE, 0L,
+                            openingDebtMinor
+                        )
+                        showFulizaSetup = false
+                    }
+                }) { Text("Save limit") }
+            },
+            dismissButton = { TextButton(onClick = { showFulizaSetup = false }) { Text("Cancel") } }
+        )
+    }
+
     if (showCreate) {
-        var title by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "My savings" else "") }
+        var title by remember(section) { mutableStateOf("") }
         var amount by remember(section) { mutableStateOf("") }
         var dueDate by remember(section) { mutableStateOf("") }
         var notes by remember(section) { mutableStateOf("") }
         var debtType by remember { mutableStateOf(FinancialRecord.DEBT_I_OWE) }
         var hustleName by remember(section) { mutableStateOf("") }
-        var savingsCategory by remember(section) { mutableStateOf(FinancialRecord.SAVINGS_EMERGENCY) }
+        var savingsCategory by remember(section) { mutableStateOf("") }
         var contributionMethod by remember(section) { mutableStateOf(FinancialRecord.CONTRIBUTION_MONTHLY) }
-        var plannedContribution by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "2000" else "") }
+        var plannedContribution by remember(section) { mutableStateOf("") }
         var validationError by remember(section) { mutableStateOf<String?>(null) }
-        AlertDialog(
+        var optionalDebtDetailsExpanded by remember(section) { mutableStateOf(false) }
+        var savingsOptionalDetailsExpanded by remember(section) { mutableStateOf(false) }
+        val context = LocalContext.current
+        val parsedCreateAmountMinor = amount.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+            runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+        }
+        val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
+        val debtSemanticColor = when (debtType) {
+            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.error
+            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.tertiary
+        }
+        val parsedContributionMinor = plannedContribution.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+            runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+        }
+        val canSaveSavings = title.isNotBlank() &&
+            (parsedCreateAmountMinor ?: 0L) > 0L &&
+            savingsCategory.isNotBlank() &&
+            (contributionMethod !in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY) ||
+                (parsedContributionMinor ?: 0L) > 0L)
+        val estimatedMonths = if ((parsedCreateAmountMinor ?: 0L) > 0L && (parsedContributionMinor ?: 0L) > 0L) {
+            val periods = parsedCreateAmountMinor!!.toDouble() / parsedContributionMinor!!.toDouble()
+            kotlin.math.ceil(if (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY) periods / 4.345 else periods).toInt().coerceAtLeast(1)
+        } else null
+        FinanceEntryBottomSheet(
             onDismissRequest = { showCreate = false },
-            title = { Text(when (section) {
-                FinanceSection.DEBTS -> "Add debt details"
-                FinanceSection.SAVINGS -> "Create a savings space"
-                FinanceSection.ALLOWANCE -> "Set a spending limit"
-            }, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    when (section) {
+                        FinanceSection.DEBTS -> "Add debt"
+                        FinanceSection.SAVINGS -> "Create a savings space"
+                        FinanceSection.ALLOWANCE -> "Set a spending limit"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (section == FinanceSection.DEBTS) {
-                        Text("Choose the direction first", style = MaterialTheme.typography.bodySmall,
+                        Text("DEBT TYPE", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = debtType == FinancialRecord.DEBT_I_OWE,
-                                onClick = { debtType = FinancialRecord.DEBT_I_OWE },
-                                label = { Text("I owe") })
-                            FilterChip(selected = debtType == FinancialRecord.DEBT_OWED_TO_ME,
-                                onClick = { debtType = FinancialRecord.DEBT_OWED_TO_ME },
-                                label = { Text("Owed to me") })
-                            FilterChip(selected = debtType == FinancialRecord.CLIENT_RECEIVABLE,
-                                onClick = { debtType = FinancialRecord.CLIENT_RECEIVABLE },
-                                label = { Text("Unpaid work") })
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                FinancialRecord.DEBT_I_OWE to "I owe",
+                                FinancialRecord.DEBT_OWED_TO_ME to "Owed to me",
+                                FinancialRecord.CLIENT_RECEIVABLE to "Unpaid work"
+                            ).forEach { (type, label) ->
+                                val selected = debtType == type
+                                val semanticColor = when (type) {
+                                    FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.error
+                                    FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.tertiary
+                                }
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
+                                        debtType = type
+                                        validationError = null
+                                    },
+                                    color = if (selected) semanticColor else Color.Transparent,
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Text(label, Modifier.padding(vertical = 11.dp, horizontal = 2.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) when (type) {
+                                            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.onError
+                                            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.onPrimary
+                                            else -> MaterialTheme.colorScheme.onTertiary
+                                        } else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                }
+                            }
                         }
                     }
-                    OutlinedTextField(value = title, onValueChange = { title = it; validationError = null },
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it; validationError = null },
                         label = { Text(when (section) {
-                            FinanceSection.DEBTS -> "Person / debt description"
-                            FinanceSection.SAVINGS -> "Name your savings"
+                            FinanceSection.DEBTS -> when (debtType) {
+                                FinancialRecord.DEBT_I_OWE -> "Who do you owe?"
+                                FinancialRecord.DEBT_OWED_TO_ME -> "Who owes you?"
+                                else -> "Client or job"
+                            }
+                            FinanceSection.SAVINGS -> "Savings name"
                             FinanceSection.ALLOWANCE -> "What is this allowance for?"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }) },
+                        placeholder = {
+                            if (section == FinanceSection.SAVINGS) Text("e.g. Emergency fund")
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
                     if (section == FinanceSection.DEBTS && debtType == FinancialRecord.CLIENT_RECEIVABLE) {
                         OutlinedTextField(
                             value = hustleName,
@@ -497,6 +795,14 @@ fun FinancialPlansScreen(
                             placeholder = { Text("e.g. Graphic design, repairs, tutoring") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        ,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
                         )
                         Text(
                             "This records money a client owes you. It will not increase your available balance until you record a payment.",
@@ -504,38 +810,133 @@ fun FinancialPlansScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
-                        label = { Text(when (section) {
-                            FinanceSection.DEBTS -> "Original debt (KSh)"
-                            FinanceSection.SAVINGS -> "Target amount (KSh) — blank for flexible savings"
-                            FinanceSection.ALLOWANCE -> "Spending limit (KSh)"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (section == FinanceSection.SAVINGS) {
-                        OutlinedTextField(
-                            value = savingsCategory,
-                            onValueChange = { savingsCategory = it },
-                            label = { Text("Savings category") },
-                            supportingText = { Text("Examples: Emergency, goal-based, bills, long-term, business, lifestyle or general.") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(
+                            when (section) {
+                                FinanceSection.DEBTS -> "DEBT AMOUNT"
+                                FinanceSection.SAVINGS -> "SAVINGS TARGET"
+                                FinanceSection.ALLOWANCE -> "SPENDING LIMIT"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text("Contribution plan", style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_WEEKLY },
-                                label = { Text("Weekly") })
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_MONTHLY },
-                                label = { Text("Monthly") })
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = {
+                                amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                                validationError = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            ),
+                            placeholder = {
+                                Text("0", modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            },
+                            prefix = { Text("KSh ", color = MaterialTheme.colorScheme.primary) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                    if (section == FinanceSection.DEBTS) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("500", "1,000", "2,000", "5,000").forEach { quickAmount ->
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable {
+                                        amount = quickAmount.replace(",", "")
+                                        validationError = null
+                                    },
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(9.dp)
+                                ) {
+                                    Text(
+                                        quickAmount,
+                                        Modifier.padding(vertical = 9.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_FLEXIBLE,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_FLEXIBLE },
-                                label = { Text("Flexible") })
-                            FilterChip(selected = contributionMethod == FinancialRecord.CONTRIBUTION_ONE_TIME,
-                                onClick = { contributionMethod = FinancialRecord.CONTRIBUTION_ONE_TIME },
-                                label = { Text("One-time") })
+                    }
+                    if (section == FinanceSection.SAVINGS) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("SAVINGS CATEGORY", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf(
+                                    FinancialRecord.SAVINGS_EMERGENCY,
+                                    FinancialRecord.SAVINGS_RENT,
+                                    FinancialRecord.SAVINGS_UPCOMING_EXPENSES,
+                                    FinancialRecord.SAVINGS_BUSINESS,
+                                    FinancialRecord.SAVINGS_GOAL_BASED
+                                ).forEach { category ->
+                                    val selected = savingsCategory == category
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable { savingsCategory = category },
+                                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            when (category) {
+                                                FinancialRecord.SAVINGS_EMERGENCY -> "Emergency"
+                                                FinancialRecord.SAVINGS_RENT -> "Rent"
+                                                FinancialRecord.SAVINGS_UPCOMING_EXPENSES -> "Bills"
+                                                FinancialRecord.SAVINGS_BUSINESS -> "Business"
+                                                else -> "Goal"
+                                            },
+                                            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text("CONTRIBUTION PLAN", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                FinancialRecord.CONTRIBUTION_WEEKLY to "Weekly",
+                                FinancialRecord.CONTRIBUTION_MONTHLY to "Monthly",
+                                FinancialRecord.CONTRIBUTION_FLEXIBLE to "Flexible",
+                                FinancialRecord.CONTRIBUTION_ONE_TIME to "Once"
+                            ).forEach { (method, label) ->
+                                val selected = contributionMethod == method
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
+                                        contributionMethod = method
+                                        validationError = null
+                                    },
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Text(label, Modifier.padding(vertical = 11.dp, horizontal = 1.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White
+                                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                         if (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY ||
                             contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) {
@@ -543,23 +944,189 @@ fun FinancialPlansScreen(
                                 value = plannedContribution,
                                 onValueChange = { plannedContribution = it; validationError = null },
                                 label = { Text("${if (contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) "Monthly" else "Weekly"} contribution (KSh)") },
+                                placeholder = { Text("e.g. 2,000") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
+                            ,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                             )
+                        )
                             Text(
                                 "Planning only—TrackIt will not move money automatically. Record each contribution when it happens.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        if (estimatedMonths != null &&
+                            contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
+                            Text(
+                                "~" + estimatedMonths + (if (estimatedMonths == 1) " month" else " mos") + " to reach your goal at this pace",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
-                    if (section != FinanceSection.ALLOWANCE) {
-                        OutlinedTextField(value = dueDate, onValueChange = { dueDate = it; validationError = null },
-                            label = { Text("Target / due date (YYYY-MM-DD, optional)") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth())
+                    if (section == FinanceSection.DEBTS) {
+                        TextButton(
+                            onClick = { optionalDebtDetailsExpanded = !optionalDebtDetailsExpanded },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (optionalDebtDetailsExpanded) "Hide optional details" else "Add optional details",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (optionalDebtDetailsExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Due date (optional)", style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("1 week", "End of month").forEach { preset ->
+                                        Surface(
+                                            Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                                val calendar = Calendar.getInstance()
+                                                if (preset == "1 week") calendar.add(Calendar.DAY_OF_YEAR, 7)
+                                                else calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH))
+                                                dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+                                            },
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(preset, Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                            val calendar = Calendar.getInstance()
+                                            DatePickerDialog(
+                                                context,
+                                                { _, year, month, day ->
+                                                    val chosen = Calendar.getInstance().apply {
+                                                        set(year, month, day, 12, 0, 0)
+                                                        set(Calendar.MILLISECOND, 0)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                                },
+                                                calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                                                calendar.get(Calendar.DAY_OF_MONTH)
+                                            ).show()
+                                        },
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Choose date", Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                if (dueDate.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(
+                                            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dueDate) ?: Date()),
+                                            modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        TextButton(onClick = { dueDate = "" }) { Text("Clear") }
+                                    }
+                                }
+                                OutlinedTextField(value = notes, onValueChange = { notes = it },
+                                    label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            )
+                        )
+                            }
+                        }
+                    } else {
+                        if (section == FinanceSection.SAVINGS) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = { savingsOptionalDetailsExpanded = !savingsOptionalDetailsExpanded },
+                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        if (savingsOptionalDetailsExpanded) "Hide optional details" else "＋ Add target date & notes (optional)",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                if (savingsOptionalDetailsExpanded) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        listOf("3m", "6m", "1y").forEach { preset ->
+                                            Surface(
+                                                Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                                    val calendar = Calendar.getInstance()
+                                                    when (preset) {
+                                                        "3m" -> calendar.add(Calendar.MONTH, 3)
+                                                        "6m" -> calendar.add(Calendar.MONTH, 6)
+                                                        else -> calendar.add(Calendar.YEAR, 1)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+                                                },
+                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(preset, Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                            val calendar = Calendar.getInstance()
+                                            DatePickerDialog(
+                                                context,
+                                                { _, year, month, day ->
+                                                    val chosen = Calendar.getInstance().apply {
+                                                        set(year, month, day, 12, 0, 0)
+                                                        set(Calendar.MILLISECOND, 0)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                                },
+                                                calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                                                calendar.get(Calendar.DAY_OF_MONTH)
+                                            ).show()
+                                        },
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Choose date", Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    if (dueDate.isNotBlank()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(
+                                                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dueDate) ?: Date()
+                                                ),
+                                                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            TextButton(onClick = { dueDate = "" }) { Text("Clear") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (savingsOptionalDetailsExpanded) {
+                            OutlinedTextField(value = notes, onValueChange = { notes = it },
+                                label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                )
+                            )
+                        }
                     }
-                    OutlinedTextField(value = notes, onValueChange = { notes = it },
-                        label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) {
                         Text(validationError!!, color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall)
@@ -567,7 +1134,22 @@ fun FinancialPlansScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    enabled = when (section) { FinanceSection.DEBTS -> canSaveDebt; FinanceSection.SAVINGS -> canSaveSavings; FinanceSection.ALLOWANCE -> true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (section == FinanceSection.DEBTS) debtSemanticColor
+                            else MaterialTheme.colorScheme.primary,
+                        contentColor = if (section == FinanceSection.DEBTS) when (debtType) {
+                            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.onError
+                            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.onPrimary
+                            else -> MaterialTheme.colorScheme.onTertiary
+                        } else MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    ),
+                    onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
                     val minor = parsed?.let { runCatching {
                         it.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
@@ -587,8 +1169,8 @@ fun FinancialPlansScreen(
                         section != FinanceSection.SAVINGS && (minor == null || minor <= 0L) -> validationError = "Enter an amount greater than zero."
                         dueDate.isNotBlank() && parsedDate == null && section != FinanceSection.ALLOWANCE ->
                             validationError = "Use a valid date in YYYY-MM-DD format."
-                        section == FinanceSection.SAVINGS && minor != null && minor > 0L && savingsCategory.isBlank() ->
-                            validationError = "Enter a savings category."
+                        section == FinanceSection.SAVINGS && savingsCategory.isBlank() ->
+                            validationError = "Choose a savings category."
                         section == FinanceSection.SAVINGS &&
                             (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY ||
                                 contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) &&
@@ -604,14 +1186,23 @@ fun FinancialPlansScreen(
                                 type, title, if (type == FinancialRecord.SAVINGS_ACCOUNT) 0L else (minor ?: 0L), parsedDate,
                                 if (type == FinancialRecord.CLIENT_RECEIVABLE && hustleName.isNotBlank()) "Hustle: ${hustleName.trim()}\\n${notes.trim()}" else notes,
                                 savingsCategory.trim(), contributionMethod,
-                                parsedContribution ?: 0L
+                                parsedContribution ?: 0L, 0L
                             )
                             showCreate = false
                         }
                     }
-                }) { Text(if (section == FinanceSection.SAVINGS) "Create savings" else "Create plan") }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+                }) {
+                    Text(when (section) {
+                        FinanceSection.DEBTS -> when (debtType) {
+                            FinancialRecord.DEBT_I_OWE -> "Save debt"
+                            FinancialRecord.DEBT_OWED_TO_ME -> "Save owed"
+                            else -> "Save unpaid"
+                        }
+                        FinanceSection.SAVINGS -> "Create savings"
+                        FinanceSection.ALLOWANCE -> "Create plan"
+                    })
+                }
+            }
         )
     }
 
@@ -620,7 +1211,7 @@ fun FinancialPlansScreen(
         var note by remember(record.id) { mutableStateOf("") }
         var validationError by remember(record.id) { mutableStateOf<String?>(null) }
         var selectedAccountId by remember(record.id) { mutableStateOf<Long?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { withdrawalRecord = null },
             title = { Text("Withdraw from savings", fontWeight = FontWeight.Bold) },
             text = {
@@ -631,7 +1222,7 @@ fun FinancialPlansScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
                         label = { Text("Withdrawal amount (KSh)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    AccountMovementSelector(accounts, selectedAccountId) { selectedAccountId = it }
+                    AccountMovementSelector(accounts, accountBalancesMinor, selectedAccountId, excludeUnfunded = false) { selectedAccountId = it }
                     OutlinedTextField(value = note, onValueChange = { note = it },
                         label = { Text("Reason (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) Text(validationError!!, color = MaterialTheme.colorScheme.error)
@@ -664,7 +1255,7 @@ fun FinancialPlansScreen(
         var selectedAccountId by remember(record.id) { mutableStateOf<Long?>(null) }
         val remaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
         val isDebt = record.type in setOf(FinancialRecord.DEBT_I_OWE, FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE)
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { progressRecord = null },
             title = { Text(when (record.type) {
                 FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE -> "Record collection"
@@ -687,7 +1278,17 @@ fun FinancialPlansScreen(
                     )
                     OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
                         label = { Text("Amount (KSh)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    AccountMovementSelector(accounts, selectedAccountId) { selectedAccountId = it }
+                    AccountMovementSelector(
+                        accounts,
+                        accountBalancesMinor,
+                        selectedAccountId,
+                        excludeUnfunded = record.type in setOf(
+                            FinancialRecord.SAVINGS_GOAL,
+                            FinancialRecord.SAVINGS_ACCOUNT,
+                            FinancialRecord.DEBT_I_OWE,
+                            FinancialRecord.ALLOWANCE
+                        )
+                    ) { selectedAccountId = it }
                     OutlinedTextField(value = note, onValueChange = { note = it },
                         label = { Text("Note (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) {
@@ -719,6 +1320,7 @@ fun FinancialPlansScreen(
     editRecord?.let { record ->
         var title by remember(record.id) { mutableStateOf(record.title) }
         var target by remember(record.id) { mutableStateOf((record.targetMinor / 100.0).toString().removeSuffix(".0")) }
+        var fulizaDebt by remember(record.id) { mutableStateOf((record.currentMinor / 100.0).toString().removeSuffix(".0")) }
         var savingsCategory by remember(record.id) { mutableStateOf(record.savingsCategory) }
         var contributionMethod by remember(record.id) { mutableStateOf(record.contributionMethod) }
         var plannedContribution by remember(record.id) { mutableStateOf((record.plannedContributionMinor / 100.0).toString().removeSuffix(".0")) }
@@ -729,7 +1331,7 @@ fun FinancialPlansScreen(
             } ?: "")
         }
         var validationError by remember(record.id) { mutableStateOf<String?>(null) }
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { editRecord = null },
             title = { Text("Edit plan", fontWeight = FontWeight.Bold) },
             text = {
@@ -737,7 +1339,18 @@ fun FinancialPlansScreen(
                     OutlinedTextField(value = title, onValueChange = { title = it; validationError = null },
                         label = { Text("Name / description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = target, onValueChange = { target = it; validationError = null },
-                        label = { Text("Target / original amount (KSh)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        label = { Text(if (record.type == FinancialRecord.FULIZA_FACILITY) "Assigned credit limit (KSh)" else "Target / original amount (KSh)") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (record.type == FinancialRecord.FULIZA_FACILITY) {
+                        OutlinedTextField(
+                            value = fulizaDebt,
+                            onValueChange = { fulizaDebt = it; validationError = null },
+                            label = { Text("Current outstanding Fuliza debt (KSh)") },
+                            supportingText = { Text("Use this to enter any debt that existed before TrackIt started importing messages.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (record.type == FinancialRecord.SAVINGS_GOAL) {
                         OutlinedTextField(value = savingsCategory, onValueChange = { savingsCategory = it },
                             label = { Text("Savings category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -781,6 +1394,9 @@ fun FinancialPlansScreen(
                     val targetMinor = parsedAmount?.let { runCatching {
                         it.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
                     }.getOrNull() }
+                    val parsedFulizaDebt = if (record.type == FinancialRecord.FULIZA_FACILITY) fulizaDebt.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+                        runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+                    } else record.currentMinor
                     val parsedDate = if (dueDate.isBlank()) null else runCatching {
                         SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
                             .parse(dueDate.trim())?.time
@@ -793,7 +1409,13 @@ fun FinancialPlansScreen(
                     } else 0L
                     when {
                         title.isBlank() -> validationError = "Enter a name or description."
-                        targetMinor == null || targetMinor <= 0L -> validationError = "Enter an amount greater than zero."
+                        targetMinor == null ||
+                            (record.type == FinancialRecord.SAVINGS_ACCOUNT && targetMinor < 0L) ||
+                            (record.type != FinancialRecord.SAVINGS_ACCOUNT && targetMinor <= 0L) ->
+                            validationError = if (record.type == FinancialRecord.SAVINGS_ACCOUNT)
+                                "Enter zero or a positive target amount."
+                            else "Enter an amount greater than zero."
+                        record.type == FinancialRecord.FULIZA_FACILITY && (parsedFulizaDebt == null || parsedFulizaDebt < 0L) -> validationError = "Enter a valid outstanding debt amount."
                         dueDate.isNotBlank() && parsedDate == null && record.type != FinancialRecord.ALLOWANCE ->
                             validationError = "Use a valid date in YYYY-MM-DD format."
                         record.type in setOf(FinancialRecord.DEBT_I_OWE, FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE) &&
@@ -809,6 +1431,7 @@ fun FinancialPlansScreen(
                             onEdit(record.copy(
                                 title = title.trim(),
                                 targetMinor = targetMinor,
+                                currentMinor = if (record.type == FinancialRecord.FULIZA_FACILITY) parsedFulizaDebt ?: record.currentMinor else record.currentMinor,
                                 dueDateEpochMillis = if (record.type == FinancialRecord.ALLOWANCE) null else parsedDate,
                                 notes = notes.trim(),
                                 savingsCategory = if (record.type == FinancialRecord.SAVINGS_GOAL) savingsCategory.trim() else record.savingsCategory,
@@ -829,8 +1452,9 @@ fun FinancialPlansScreen(
         val linkedExpenses = if (record.type == FinancialRecord.ALLOWANCE) transactions
             .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == record.id }
             .sortedByDescending { it.dateEpochMillis } else emptyList()
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { historyRecord = null },
+            bodyScrollable = false,
             title = { Text("Activity · ${record.title}", fontWeight = FontWeight.Bold) },
             text = {
                 if (recordEntries.isEmpty() && linkedExpenses.isEmpty()) {
@@ -851,7 +1475,8 @@ fun FinancialPlansScreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
                                         when (entry.entryType) {
-                                            FinancialRecordEntry.REPAYMENT -> "Repayment"
+                                            FinancialRecordEntry.REPAYMENT -> if (record.type == FinancialRecord.FULIZA_FACILITY) "Fuliza repayment" else "Repayment"
+                                            FinancialRecordEntry.BORROWING -> "Fuliza borrowing"
                                             FinancialRecordEntry.COLLECTION -> "Collection"
                                             FinancialRecordEntry.CONTRIBUTION -> "Savings contribution"
                                             FinancialRecordEntry.WITHDRAWAL -> "Savings withdrawal"
@@ -904,7 +1529,7 @@ fun FinancialPlansScreen(
     }
 
     deleteRecord?.let { record ->
-        AlertDialog(
+        FinanceBottomSheet(
             onDismissRequest = { deleteRecord = null },
             title = { Text(if (record.type in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT)) "Delete these savings?" else "Delete this plan?") },
             text = {
@@ -926,15 +1551,21 @@ fun FinancialPlansScreen(
 @Composable
 private fun AccountMovementSelector(
     accounts: List<FinancialAccount>,
+    accountBalancesMinor: Map<Long, Long>,
     selectedAccountId: Long?,
+    excludeUnfunded: Boolean,
     onSelect: (Long?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val activeAccounts = accounts.filter { !it.archived }
+    val activeAccounts = accounts.filter { account ->
+        !account.archived && (
+            !excludeUnfunded || (accountBalancesMinor[account.id] ?: account.openingBalanceMinor) > 0L
+        )
+    }
     val selectedLabel = activeAccounts.firstOrNull { it.id == selectedAccountId }?.name ?: "Unassigned"
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Pay from account", style = MaterialTheme.typography.labelMedium,
+        Text(if (excludeUnfunded) "Pay from account" else "Account", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box {
             OutlinedButton(
@@ -959,7 +1590,16 @@ private fun AccountMovementSelector(
                 )
                 activeAccounts.forEach { account ->
                     DropdownMenuItem(
-                        text = { Text(account.name) },
+                        text = {
+                            Column {
+                                Text(account.name)
+                                Text(
+                                    financeKes(accountBalancesMinor[account.id] ?: account.openingBalanceMinor),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         onClick = {
                             onSelect(account.id)
                             expanded = false
@@ -972,25 +1612,68 @@ private fun AccountMovementSelector(
 }
 
 @Composable
-private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier,
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-        ),
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+private fun FinanceInlineTabs(
+    selected: FinanceSection,
+    onSelected: (FinanceSection) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(13.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            TrackItIcon(iconRes, null, size = 26.dp, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            listOf(
+                FinanceSection.DEBTS to "Debts",
+                FinanceSection.SAVINGS to "Savings",
+                FinanceSection.ALLOWANCE to "Allowance"
+            ).forEach { (section, label) ->
+                val active = selected == section
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent
+                        )
+                        .clickable { onSelected(section) }
+                        .padding(horizontal = 9.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun FinanceTab(label: String, iconRes: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .shadow(if (selected) 2.dp else 0.dp, RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(11.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -1055,6 +1738,7 @@ private fun EmptyFinanceRecordsCard(
 private fun DebtRecordRow(
     record: FinancialRecord,
     isSettledStyle: Boolean = false,
+    netOffsetLabel: String? = null,
     onOpen: () -> Unit,
     onProgress: () -> Unit,
     onEdit: () -> Unit,
@@ -1067,7 +1751,7 @@ private fun DebtRecordRow(
         (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val isOwedToMe = record.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE)
     val isClientReceivable = record.type == FinancialRecord.CLIENT_RECEIVABLE
-    val accent = if (isOwedToMe) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val accent = if (isOwedToMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val isSettled = remaining == 0L
 
     Card(
@@ -1123,6 +1807,12 @@ private fun DebtRecordRow(
                     }
                 }
             }
+            if (netOffsetLabel != null) {
+                Text(netOffsetLabel, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 4.dp))
+            }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
@@ -1151,225 +1841,146 @@ private fun SavingsRecordCard(
     onProgress: () -> Unit,
     onHistory: () -> Unit,
     onWithdraw: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember(record.id) { mutableStateOf(false) }
     val isGoal = record.type == FinancialRecord.SAVINGS_GOAL
     val progress = if (isGoal && record.targetMinor > 0L)
         (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val remaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
-    val accent = MaterialTheme.colorScheme.primary
     val planLabel = when (record.contributionMethod) {
         FinancialRecord.CONTRIBUTION_WEEKLY -> "Weekly plan"
         FinancialRecord.CONTRIBUTION_MONTHLY -> "Monthly plan"
         FinancialRecord.CONTRIBUTION_ONE_TIME -> "One-time goal"
-        else -> "Flexible saving"
+        else -> "Flexible account"
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(58.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        progress = { if (isGoal) progress else 0f },
-                        modifier = Modifier.fillMaxSize(),
-                        strokeWidth = 5.dp,
-                        color = if (isGoal) accent else MaterialTheme.colorScheme.outlineVariant,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(record.title, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (isGoal) "${(progress * 100).toInt()}%" else "—",
+                        if (isGoal) "${record.savingsCategory.ifBlank { "SAVINGS GOAL" }.uppercase()} · $planLabel"
+                        else "Flexible account",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isGoal) accent else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        record.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2
-                    )
-                    Text(
-                        if (isGoal) record.savingsCategory.ifBlank { "SAVINGS GOAL" }.uppercase()
-                        else "FLEXIBLE SAVINGS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
-                    )
-                    Text(
-                        planLabel,
-                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(
-                    onClick = onDelete,
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    TrackItIcon(R.drawable.ic_lucide_trash, null, size = 18.dp,
-                        tint = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                Box {
+                    TextButton(
+                        onClick = { menuExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("⋮", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { menuExpanded = false; onEdit() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { menuExpanded = false; onDelete() }
+                        )
+                    }
                 }
             }
-
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "SAVED SO FAR",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        financeKes(record.currentMinor),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SAVED", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold)
                 }
                 if (isGoal) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            "TARGET",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            financeKes(record.targetMinor),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TARGET", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold)
                     }
                 } else {
-                    Text(
-                        "No fixed target",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("No fixed target", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-
             if (isGoal) {
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = accent,
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
                 Text(
-                    if (remaining == 0L) "Goal reached — keep building your savings"
-                    else "${financeKes(remaining)} left to reach your goal",
+                    if (remaining == 0L) "Goal reached" else "${financeKes(remaining)} left to reach goal · ${(progress * 100).toInt()}%",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (remaining == 0L) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (remaining == 0L) FontWeight.SemiBold else FontWeight.Normal
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
             if (isGoal && record.plannedContributionMinor > 0L &&
-                record.contributionMethod in setOf(
-                    FinancialRecord.CONTRIBUTION_WEEKLY,
-                    FinancialRecord.CONTRIBUTION_MONTHLY
-                )
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        planLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        financeKes(record.plannedContributionMinor),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                record.contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
+                Text("$planLabel · ${financeKes(record.plannedContributionMinor)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-
             if (record.dueDateEpochMillis != null) {
-                Text(
-                    "Target date · " + SimpleDateFormat("d MMM yyyy", Locale.getDefault())
-                        .format(Date(record.dueDateEpochMillis)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Target date · " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(record.dueDateEpochMillis)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
             if (record.notes.isNotBlank()) {
-                Text(
-                    record.notes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(record.notes, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
+                TextButton(
                     onClick = onHistory,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(13.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
                 ) {
-                    TrackItIcon(R.drawable.ic_lucide_clock, null, size = 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("History")
+                    TrackItIcon(R.drawable.ic_lucide_clock, null, size = 17.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Text("History", maxLines = 1)
                 }
-                if (record.currentMinor > 0L) {
-                    OutlinedButton(
-                        onClick = onWithdraw,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(13.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
-                    ) {
-                        TrackItIcon(R.drawable.ic_lucide_arrow_up_right, null, size = 18.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Withdraw")
-                    }
+                TextButton(
+                    onClick = onWithdraw,
+                    enabled = record.currentMinor > 0L,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                ) {
+                    TrackItIcon(R.drawable.ic_lucide_arrow_up_right, null, size = 17.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Withdraw", maxLines = 1)
                 }
-            }
-
-            Button(
-                onClick = onProgress,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                TrackItIcon(R.drawable.ic_lucide_plus, null, tint = MaterialTheme.colorScheme.onPrimary)
-                Spacer(Modifier.width(7.dp))
-                Text(if (isGoal) "Add contribution" else "Add deposit")
+                Button(
+                    onClick = onProgress,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(if (isGoal) "Add funds" else "Deposit", maxLines = 1)
+                }
             }
         }
     }
@@ -1384,190 +1995,229 @@ private fun FinancialRecordCard(
     onWithdraw: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember(record.id) { mutableStateOf(false) }
     val progress = if (record.targetMinor > 0L) (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val remaining = (record.targetMinor - record.currentMinor).coerceAtLeast(0L)
-    val isAllowance = record.type == FinancialRecord.ALLOWANCE
-    val isDebt = record.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.DEBT_I_OWE, FinancialRecord.CLIENT_RECEIVABLE)
-    val overAllowance = isAllowance && record.currentMinor > record.targetMinor
+    val overAllowance = record.currentMinor > record.targetMinor
     val isComplete = remaining == 0L && !overAllowance
     val accent = when {
         overAllowance -> MaterialTheme.colorScheme.error
         isComplete -> MaterialTheme.colorScheme.primary
-        record.type == FinancialRecord.SAVINGS_GOAL -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.tertiary
     }
+    val noteContext = record.notes.trim()
+        .replace(Regex("(?i)^" + Regex.escape(record.title.trim()) + "\\s*"), "")
+        .replace(Regex("(?i)^for\\s+"), "")
+        .trim()
+        .takeIf { it.isNotBlank() }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                if (record.type !in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT)) {
-                    Box(
-                        Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(accent.copy(alpha = 0.13f)),
-                        contentAlignment = Alignment.Center
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(record.title, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (noteContext != null) {
+                            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(noteContext.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1)
+                        }
+                    }
+                    Text("ALLOWANCE", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium, letterSpacing = 0.7.sp)
+                }
+                Box {
+                    TextButton(
+                        onClick = { menuExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                     ) {
-                        Text(
-                            when (record.type) {
-                                FinancialRecord.DEBT_OWED_TO_ME -> "↙"
-                                FinancialRecord.DEBT_I_OWE -> "↗"
-                                else -> "◷"
-                            },
-                            color = accent, fontSize = 25.sp
+                        Text("⋮", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { menuExpanded = false; onEdit() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { menuExpanded = false; onDelete() }
                         )
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(record.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        when (record.type) {
-                            FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE -> if (record.type == FinancialRecord.CLIENT_RECEIVABLE) "UNPAID CLIENT WORK" else "MONEY OWED TO YOU"
-                            FinancialRecord.DEBT_I_OWE -> "YOUR DEBT TO REPAY"
-                            FinancialRecord.SAVINGS_GOAL -> record.savingsCategory.uppercase()
-                            FinancialRecord.SAVINGS_ACCOUNT -> "FLEXIBLE SAVINGS"
-                            else -> "ALLOWANCE"
-                        },
-                        style = MaterialTheme.typography.labelSmall, letterSpacing = 0.8.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold
-                    )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SPENT", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.currentMinor), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold)
                 }
-                if (record.type !in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT)) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                            if (!isDebt) TrackItIcon(R.drawable.ic_lucide_edit, null); Text("Edit")
-                        }
-                        TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                            if (!isDebt) TrackItIcon(R.drawable.ic_lucide_trash, null); Text("Delete", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LIMIT", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
                 }
             }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        when (record.type) {
-                            FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT -> "SAVED SO FAR"
-                            FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE -> "COLLECTED"
-                            FinancialRecord.DEBT_I_OWE -> "REPAID"
-                            else -> "SPENT"
-                        },
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(financeKes(record.currentMinor), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        when {
-                            record.type == FinancialRecord.SAVINGS_GOAL -> "GOAL"
-                            record.type == FinancialRecord.SAVINGS_ACCOUNT -> "NO TARGET"
-                            isDebt -> "ORIGINAL"
-                            else -> "LIMIT"
-                        },
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(financeKes(record.targetMinor), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                 color = accent,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    when {
-                        overAllowance -> "${financeKes(record.currentMinor - record.targetMinor)} over limit"
-                        isAllowance && remaining == 0L -> "Limit reached"
-                        isDebt && remaining == 0L -> "Fully settled"
-                        isDebt && record.type == FinancialRecord.DEBT_OWED_TO_ME -> "${financeKes(remaining)} left to collect"
-                        isDebt -> "${financeKes(remaining)} left to repay"
-                        record.type == FinancialRecord.SAVINGS_GOAL && remaining == 0L -> "Goal reached — well done!"
-                        record.type == FinancialRecord.SAVINGS_GOAL -> "${financeKes(remaining)} left to reach goal"
-                        record.type == FinancialRecord.SAVINGS_ACCOUNT -> "Flexible savings · no target"
-                        else -> "${financeKes(remaining)} available"
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (overAllowance) MaterialTheme.colorScheme.error else if (isComplete) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (isComplete || overAllowance) FontWeight.SemiBold else FontWeight.Normal
-                )
-                Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold, color = accent)
-            }
-
-            if (record.dueDateEpochMillis != null) {
-                val dueDateText = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
-                    .format(Date(record.dueDateEpochMillis))
-                val todayStart = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                val overdue = record.dueDateEpochMillis < todayStart && remaining > 0L &&
-                    (isDebt || record.type == FinancialRecord.SAVINGS_GOAL)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (overdue) "!" else "◷",
-                        color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        if (overdue) "Overdue · $dueDateText" else "Target date · $dueDateText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (overdue) FontWeight.SemiBold else FontWeight.Normal
-                    )
-                }
-            }
-            if (record.type == FinancialRecord.SAVINGS_GOAL &&
-                record.contributionMethod in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY)) {
-                Text(
-                    "${if (record.contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) "Monthly" else "Weekly"} plan · ${financeKes(record.plannedContributionMinor)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            if (record.notes.isNotBlank()) {
-                Text(record.notes, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            OutlinedButton(
-                onClick = onHistory,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(vertical = 10.dp)
-            ) { Text("View activity history") }
-
-            if (record.type in setOf(FinancialRecord.SAVINGS_GOAL, FinancialRecord.SAVINGS_ACCOUNT) && record.currentMinor > 0L) {
-                OutlinedButton(
-                    onClick = onWithdraw,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(vertical = 10.dp)
-                ) { Text("Withdraw savings") }
-            }
-
-            if (!isAllowance) {
-                Button(
-                    onClick = onProgress,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isDebt || remaining > 0L,
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
+            Text(
+                when {
+                    overAllowance -> "${financeKes(record.currentMinor - record.targetMinor)} over limit"
+                    isComplete -> "Limit reached"
+                    else -> "${financeKes(remaining)} remaining · ${(progress * 100).toInt()}% used"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (overAllowance) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (overAllowance) FontWeight.SemiBold else FontWeight.Normal
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onHistory,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                 ) {
-                    Text(when (record.type) {
-                        FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE -> if (remaining == 0L) "Fully collected" else "Record collection"
-                        FinancialRecord.DEBT_I_OWE -> if (remaining == 0L) "Debt settled" else "Record repayment"
-                        FinancialRecord.SAVINGS_GOAL -> if (remaining == 0L) "Add more savings" else "Add contribution"
-                        FinancialRecord.SAVINGS_ACCOUNT -> "Add deposit"
-                        else -> "Record spending"
-                    })
+                    Text("View activity")
+                    Spacer(Modifier.width(5.dp))
+                    TrackItIcon(R.drawable.ic_lucide_chevron_right, null, size = 17.dp)
                 }
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FinanceEntryBottomSheet(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) {
+                    title()
+                }
+                Surface(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismissRequest),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = CircleShape
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            "×",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                text()
+            }
+            confirmButton()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FinanceBottomSheet(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    bodyScrollable: Boolean = true
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            title()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .then(
+                        if (bodyScrollable) Modifier.verticalScroll(rememberScrollState())
+                        else Modifier
+                    )
+            ) {
+                text()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                dismissButton?.invoke()
+                confirmButton()
             }
         }
     }
