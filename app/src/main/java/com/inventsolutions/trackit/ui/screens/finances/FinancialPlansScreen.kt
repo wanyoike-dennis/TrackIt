@@ -762,35 +762,61 @@ fun FinancialPlansScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    OutlinedTextField(value = amount, onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }; validationError = null },
-                        label = { Text(when (section) {
-                            FinanceSection.DEBTS -> when (debtType) {
-                                FinancialRecord.DEBT_I_OWE -> "Amount you owe (KSh)"
-                                FinancialRecord.DEBT_OWED_TO_ME -> "Amount owed to you (KSh)"
-                                else -> "Unpaid amount (KSh)"
-                            }
-                            FinanceSection.SAVINGS -> "Target amount (KSh) — blank for flexible savings"
-                            FinanceSection.ALLOWANCE -> "Spending limit (KSh)"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(
+                            when (section) {
+                                FinanceSection.DEBTS -> "DEBT AMOUNT"
+                                FinanceSection.SAVINGS -> "SAVINGS TARGET"
+                                FinanceSection.ALLOWANCE -> "SPENDING LIMIT"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = {
+                                amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12)
+                                validationError = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            ),
+                            placeholder = {
+                                Text("0", modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            },
+                            prefix = { Text("KSh ", color = Color(0xFFE47B52)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                focusedBorderColor = Color(0xFFE47B52)
                             )
                         )
+                    }
                     if (section == FinanceSection.DEBTS) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf("500", "1,000", "2,000", "5,000").forEach { quickAmount ->
-                                FilterChip(
-                                    selected = amount.replace(",", "") == quickAmount.replace(",", ""),
-                                    onClick = {
+                                Surface(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable {
                                         amount = quickAmount.replace(",", "")
                                         validationError = null
                                     },
-                                    label = { Text(quickAmount) }
-                                )
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(9.dp)
+                                ) {
+                                    Text(
+                                        quickAmount,
+                                        Modifier.padding(vertical = 9.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
