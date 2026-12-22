@@ -338,6 +338,11 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                 database.withTransaction {
                     val current = recurringTransactionDao.getById(item.id)
                     if (current == null || !current.active || current.nextRunEpochMillis > now) return@withTransaction
+                    val monthlyScheduledDay = if (current.frequency == RecurringTransaction.MONTHLY) {
+                        current.scheduledDayOfMonth ?: java.util.Calendar.getInstance().apply {
+                            timeInMillis = current.nextRunEpochMillis
+                        }.get(java.util.Calendar.DAY_OF_MONTH)
+                    } else null
                     var occurrenceDate = current.nextRunEpochMillis
                     while (occurrenceDate <= now) {
                         database.transactionDao().insert(
@@ -363,7 +368,7 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                                 RecurringTransaction.BIWEEKLY ->
                                     add(java.util.Calendar.DAY_OF_MONTH, 14)
                                 RecurringTransaction.MONTHLY -> {
-                                    val scheduledDay = (current.scheduledDayOfMonth
+                                    val scheduledDay = (monthlyScheduledDay
                                         ?: get(java.util.Calendar.DAY_OF_MONTH)).coerceIn(1, 31)
                                     set(java.util.Calendar.DAY_OF_MONTH, 1)
                                     add(java.util.Calendar.MONTH, 1)
@@ -380,7 +385,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                         }
                         occurrenceDate = nextOccurrence
                     }
-                    recurringTransactionDao.update(current.copy(nextRunEpochMillis = occurrenceDate))
+                    recurringTransactionDao.update(
+                        current.copy(
+                            nextRunEpochMillis = occurrenceDate,
+                            scheduledDayOfMonth = monthlyScheduledDay
+                        )
+                    )
                 }
             }
         }
