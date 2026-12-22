@@ -120,7 +120,16 @@ fun MpesaSmsSettingsScreen(
                     isSaving = isSaving,
                     errorMessage = errorMessage,
                     onClearError = onClearError,
-                    onApprove = onApprovePendingTransfer,
+                    onApprove = { pendingId, fromAccountId, toAccountId, amountMinor, dateEpochMillis, note ->
+                        val saved = onApprovePendingTransfer(
+                            pendingId, fromAccountId, toAccountId, amountMinor, dateEpochMillis, note
+                        )
+                        if (saved) {
+                            database.pendingMpesaTransactionDao().deleteById(pendingId)
+                            selectedPendingId = null
+                        }
+                        saved
+                    },
                     onSwitchToExpense = { treatAsTransfer = false },
                     onDismiss = { selectedPendingId = null }
                 )
@@ -175,7 +184,7 @@ fun MpesaSmsSettingsScreen(
     }
 
     Column(
-        (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+        (if (embedded && !showPendingOnly) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
