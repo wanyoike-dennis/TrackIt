@@ -60,7 +60,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inventsolutions.trackit.data.local.MonthlyBudget
 import com.inventsolutions.trackit.data.local.ExpenseCategory
+import com.inventsolutions.trackit.data.local.FinancialAccount
+import com.inventsolutions.trackit.data.local.FinancialRecord
+import com.inventsolutions.trackit.data.local.FinancialRecordEntry
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -83,6 +88,11 @@ fun BudgetScreen(
     expenseCategories: List<ExpenseCategory>,
     monthlyIncome: Long,
     monthlySavingsActual: Long,
+    savingsRecord: FinancialRecord?,
+    savingsEntries: List<FinancialRecordEntry>,
+    accounts: List<FinancialAccount>,
+    onAddSavingsProgress: (FinancialRecord, Long, String, Long?) -> Unit,
+    onWithdrawSavings: (FinancialRecord, Long, String, Long?) -> Unit,
     spendingByCategory: Map<String, Long>,
     spendingTodayByCategory: Map<String, Long>,
     onSaveBudget: (category: String, limitMinor: Long, budgetType: String) -> Unit,
@@ -99,6 +109,7 @@ fun BudgetScreen(
     var isSavingsForm by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var categorySearch by remember { mutableStateOf("") }
+    var savingsAction by remember { mutableStateOf<String?>(null) }
 
     val availableExpenseCategories = expenseCategories
         .filter { it.transactionType == ExpenseCategory.EXPENSE && it.isActive && it.name.isNotBlank() }
@@ -529,6 +540,122 @@ fun BudgetScreen(
         }
     }
 
+    if (savingsAction != null && savingsRecord != null) {
+        val action = savingsAction
+        if (action == "history") {
+            ModalBottomSheet(
+                onDismissRequest = { savingsAction = null },
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Savings history", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("All contributions and withdrawals for this Budget goal.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val history = savingsEntries.sortedByDescending { it.createdAtEpochMillis }
+                    if (history.isEmpty()) {
+                        Text("No savings activity yet. Add money to start building this goal.", modifier = Modifier.padding(vertical = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            history.forEach { entry ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(if (entry.entryType == FinancialRecordEntry.WITHDRAWAL) "Withdrawal" else "Contribution", fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            SimpleDateFormat("dd MMM yyyy · h:mm a", Locale.getDefault()).format(Date(entry.createdAtEpochMillis)) +
+                                                if (entry.note.isBlank()) "" else " · " + entry.note,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        (if (entry.entryType == FinancialRecordEntry.WITHDRAWAL) "−" else "+") + formatKes(entry.amountMinor),
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (entry.entryType == FinancialRecordEntry.WITHDRAWAL) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                    Button(onClick = { savingsAction = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+                }
+            }
+        } else {
+            var actionAmount by remember(action, savingsRecord.id) { mutableStateOf("") }
+            var actionNote by remember(action, savingsRecord.id) { mutableStateOf("") }
+            var selectedAccountId by remember(action, savingsRecord.id) { mutableStateOf<Long?>(null) }
+            var accountMenuExpanded by remember(action, savingsRecord.id) { mutableStateOf(false) }
+            var actionError by remember(action, savingsRecord.id) { mutableStateOf<String?>(null) }
+            ModalBottomSheet(
+                onDismissRequest = { savingsAction = null },
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(if (action == "add") "Add money to goal" else "Withdraw from goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (action == "add") "Saved so far: " + formatKes(savingsRecord.currentMinor)
+                        else "Available to withdraw: " + formatKes(savingsRecord.currentMinor),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = actionAmount,
+                        onValueChange = { actionAmount = it; actionError = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Amount (KSh)") },
+                        singleLine = true
+                    )
+                    Box {
+                        TextButton(onClick = { accountMenuExpanded = true }) {
+                            Text(accounts.firstOrNull { it.id == selectedAccountId }?.name ?: "Link an account (optional)")
+                        }
+                        DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Don't link an account") }, onClick = { selectedAccountId = null; accountMenuExpanded = false })
+                            accounts.filter { !it.archived }.forEach { account ->
+                                DropdownMenuItem(text = { Text(account.name) }, onClick = { selectedAccountId = account.id; accountMenuExpanded = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = actionNote,
+                        onValueChange = { actionNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (action == "add") "Note (optional)" else "Reason (optional)") },
+                        minLines = 2
+                    )
+                    actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Button(
+                        onClick = {
+                            val parsed = actionAmount.trim().replace(",", "").toBigDecimalOrNull()
+                            val minor = parsed?.let { runCatching {
+                                it.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                            }.getOrNull() }
+                            when {
+                                minor == null || minor <= 0L -> actionError = "Enter an amount greater than zero."
+                                action == "withdraw" && minor > savingsRecord.currentMinor -> actionError = "You cannot withdraw more than the amount saved."
+                                else -> {
+                                    if (action == "add") onAddSavingsProgress(savingsRecord, minor, actionNote, selectedAccountId)
+                                    else onWithdrawSavings(savingsRecord, minor, actionNote, selectedAccountId)
+                                    savingsAction = null
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (action == "add") "Add money" else "Record withdrawal") }
+                }
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 18.dp),
@@ -705,6 +832,15 @@ fun BudgetScreen(
                             trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
                         )
                         Text(if (savingsPlan == null) "No target set" else "Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
+                        if (savingsRecord != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { savingsAction = "add" }, modifier = Modifier.weight(1f)) { Text("＋ Add money") }
+                                TextButton(onClick = { savingsAction = "withdraw" }, modifier = Modifier.weight(1f)) { Text("Withdraw") }
+                                TextButton(onClick = { savingsAction = "history" }, modifier = Modifier.weight(1f)) { Text("History") }
+                            }
+                        } else {
+                            Text("Savings actions are being prepared for this goal.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
+                        }
                     }
                 }
             }
