@@ -128,8 +128,10 @@ fun FinancialPlansScreen(
     val activeDebtsIOwe = debtsIOwe.filter { it.targetMinor > it.currentMinor }
     val owedToMe = activeDebtsOwedToMe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) }
     val iOwe = activeDebtsIOwe.sumOf { (it.targetMinor - it.currentMinor).coerceAtLeast(0L) } + fulizaOutstanding
-    val debtsToCollectCount = activeDebtsOwedToMe.size
-    val debtsToRepayCount = activeDebtsIOwe.size + if (fulizaOutstanding > 0L) 1 else 0
+    // Hero counts represent personal debt records. Fuliza is shown separately as a
+    // credit facility, and unpaid client work remains identified by its own card label.
+    val debtsToCollectCount = activeDebtsOwedToMe.count { it.type == FinancialRecord.DEBT_OWED_TO_ME }
+    val debtsToRepayCount = activeDebtsIOwe.size
     val netDebt = iOwe - owedToMe
     val allowanceLimit = allowances.sumOf { it.targetMinor }
     val allowanceSpent = allowances.sumOf { it.currentMinor }
