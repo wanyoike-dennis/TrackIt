@@ -917,6 +917,7 @@ fun FinancialPlansScreen(
             },
             confirmButton = {
                 Button(
+                    modifier = if (section == FinanceSection.DEBTS) Modifier.fillMaxWidth() else Modifier,
                     enabled = section != FinanceSection.DEBTS || canSaveDebt,
                     colors = if (section == FinanceSection.DEBTS) ButtonDefaults.buttonColors(
                         containerColor = debtDirectionColor,
