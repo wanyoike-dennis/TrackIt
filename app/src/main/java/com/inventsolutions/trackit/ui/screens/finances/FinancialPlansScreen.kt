@@ -690,9 +690,9 @@ fun FinancialPlansScreen(
         }
         val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
         val debtSemanticColor = when (debtType) {
-            FinancialRecord.DEBT_I_OWE -> Color(0xFFC04465)
-            FinancialRecord.DEBT_OWED_TO_ME -> Color(0xFF218653)
-            else -> Color(0xFFB7791F)
+            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.error
+            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.tertiary
         }
         val parsedContributionMinor = plannedContribution.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
@@ -715,7 +715,7 @@ fun FinancialPlansScreen(
                         FinanceSection.SAVINGS -> "Create a savings space"
                         FinanceSection.ALLOWANCE -> "Set a spending limit"
                     },
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -737,9 +737,9 @@ fun FinancialPlansScreen(
                             ).forEach { (type, label) ->
                                 val selected = debtType == type
                                 val semanticColor = when (type) {
-                                    FinancialRecord.DEBT_I_OWE -> Color(0xFFC04465)
-                                    FinancialRecord.DEBT_OWED_TO_ME -> Color(0xFF218653)
-                                    else -> Color(0xFFB7791F)
+                                    FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.error
+                                    FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.tertiary
                                 }
                                 Surface(
                                     Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).clickable {
@@ -831,14 +831,14 @@ fun FinancialPlansScreen(
                                 Text("0", modifier = Modifier.fillMaxWidth(),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             },
-                            prefix = { Text("KSh ", color = Color(0xFFE47B52)) },
+                            prefix = { Text("KSh ", color = MaterialTheme.colorScheme.primary) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = Color(0xFFE47B52)
+                                focusedBorderColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -922,7 +922,7 @@ fun FinancialPlansScreen(
                                         contributionMethod = method
                                         validationError = null
                                     },
-                                    color = if (selected) Color(0xFF218653) else Color.Transparent,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                                     shape = RoundedCornerShape(11.dp)
                                 ) {
                                     Text(label, Modifier.padding(vertical = 11.dp, horizontal = 1.dp),
@@ -1742,7 +1742,7 @@ private fun DebtRecordRow(
         (record.currentMinor.toFloat() / record.targetMinor).coerceIn(0f, 1f) else 0f
     val isOwedToMe = record.type in setOf(FinancialRecord.DEBT_OWED_TO_ME, FinancialRecord.CLIENT_RECEIVABLE)
     val isClientReceivable = record.type == FinancialRecord.CLIENT_RECEIVABLE
-    val accent = if (isOwedToMe) Color(0xFF16865B) else MaterialTheme.colorScheme.error
+    val accent = if (isOwedToMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val isSettled = remaining == 0L
 
     Card(
@@ -2127,27 +2127,30 @@ private fun FinanceEntryBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.weight(1f)) { title() }
+                Box(Modifier.weight(1f)) {
+                    title()
+                }
                 Surface(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .size(36.dp)
+                        .clip(CircleShape)
                         .clickable(onClick = onDismissRequest),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(24.dp)
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = CircleShape
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "×",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        TrackItIcon(
+                            R.drawable.ic_lucide_x,
+                            null,
+                            size = 18.dp,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
