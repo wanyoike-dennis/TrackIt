@@ -752,7 +752,11 @@ fun FinancialPlansScreen(
                                     Text(label, Modifier.padding(vertical = 11.dp, horizontal = 2.dp),
                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) when (type) {
+                                            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.onError
+                                            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.onPrimary
+                                            else -> MaterialTheme.colorScheme.onTertiary
+                                        } else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
@@ -1137,6 +1141,11 @@ fun FinancialPlansScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (section == FinanceSection.DEBTS) debtSemanticColor
                             else MaterialTheme.colorScheme.primary,
+                        contentColor = if (section == FinanceSection.DEBTS) when (debtType) {
+                            FinancialRecord.DEBT_I_OWE -> MaterialTheme.colorScheme.onError
+                            FinancialRecord.DEBT_OWED_TO_ME -> MaterialTheme.colorScheme.onPrimary
+                            else -> MaterialTheme.colorScheme.onTertiary
+                        } else MaterialTheme.colorScheme.onPrimary,
                         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                     ),
@@ -2146,11 +2155,10 @@ private fun FinanceEntryBottomSheet(
                     shape = CircleShape
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        TrackItIcon(
-                            R.drawable.ic_lucide_x,
-                            null,
-                            size = 18.dp,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            "×",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
