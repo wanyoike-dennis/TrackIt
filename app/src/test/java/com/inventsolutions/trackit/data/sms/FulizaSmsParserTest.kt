@@ -42,11 +42,26 @@ class FulizaSmsParserTest {
         assertEquals(FulizaSmsParser.REPAYMENT, result.kind)
         assertEquals(108_000L, result.amountMinor)
         assertEquals(0L, result.accessFeeMinor)
+        assertEquals(111_516L, result.availableLimitMinor)
+    }
+
+    @Test
+    fun parsesAvailableLimitAsCreditLimitUpdateNotIncome() {
+        val result = FulizaSmsParser.parse(
+            "UKIMF1Z67V Confirmed. Your available Fuliza M-PESA limit is Ksh 2,500.00.",
+            receivedAtEpochMillis = 1_794_000_000_000L,
+            timeZone = kenyaTime
+        )
+
+        assertNotNull(result)
+        assertEquals(FulizaSmsParser.LIMIT_UPDATE, result!!.kind)
+        assertEquals(0L, result.amountMinor)
+        assertEquals(250_000L, result.availableLimitMinor)
     }
 
     @Test
     fun rejectsUnrelatedMessagesAndBalanceOnlyAlerts() {
         assertNull(FulizaSmsParser.parse("Your M-PESA balance is Ksh500.00"))
-        assertNull(FulizaSmsParser.parse("UKIMF1Z67V Confirmed. Your available Fuliza limit is Ksh 100.00."))
+        assertNull(FulizaSmsParser.parse("UKIMF1Z67V Confirmed. Your M-PESA balance is Ksh 100.00."))
     }
 }
