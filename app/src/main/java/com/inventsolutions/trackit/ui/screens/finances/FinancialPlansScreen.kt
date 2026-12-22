@@ -1074,6 +1074,28 @@ fun FinancialPlansScreen(
                                             }
                                         }
                                     }
+                                    Surface(
+                                        Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                                            val calendar = Calendar.getInstance()
+                                            DatePickerDialog(
+                                                context,
+                                                { _, year, month, day ->
+                                                    val chosen = Calendar.getInstance().apply {
+                                                        set(year, month, day, 12, 0, 0)
+                                                        set(Calendar.MILLISECOND, 0)
+                                                    }
+                                                    dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                                },
+                                                calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                                                calendar.get(Calendar.DAY_OF_MONTH)
+                                            ).show()
+                                        },
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Choose date", Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
                                     if (dueDate.isNotBlank()) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
@@ -1088,16 +1110,18 @@ fun FinancialPlansScreen(
                                 }
                             }
                         }
-                        OutlinedTextField(value = notes, onValueChange = { notes = it },
-                            label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        if (savingsOptionalDetailsExpanded) {
+                            OutlinedTextField(value = notes, onValueChange = { notes = it },
+                                label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                )
                             )
-                        )
+                        }
                     }
                     if (validationError != null) {
                         Text(validationError!!, color = MaterialTheme.colorScheme.error,
