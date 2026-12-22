@@ -829,6 +829,7 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                             expenseCategories = uiState.expenseCategories,
                             allowances = uiState.financialRecords.filter { it.type == FinancialRecord.ALLOWANCE },
                             accounts = uiState.accounts,
+                            accountBalancesMinor = accountBalancesMinor,
                             isSaving = uiState.isSaving,
                             errorMessage = uiState.errorMessage,
                             onClearError = viewModel::clearError,
