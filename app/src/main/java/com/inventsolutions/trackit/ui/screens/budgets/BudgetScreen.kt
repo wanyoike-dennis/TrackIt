@@ -832,15 +832,6 @@ fun BudgetScreen(
                             trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
                         )
                         Text(if (savingsPlan == null) "No target set" else "Target · " + formatKes(plannedSavings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
-                        if (savingsRecord != null) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { savingsAction = "add" }, modifier = Modifier.weight(1f)) { Text("＋ Add money") }
-                                TextButton(onClick = { savingsAction = "withdraw" }, modifier = Modifier.weight(1f)) { Text("Withdraw") }
-                                TextButton(onClick = { savingsAction = "history" }, modifier = Modifier.weight(1f)) { Text("History") }
-                            }
-                        } else {
-                            Text("Savings actions are being prepared for this goal.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f))
-                        }
                     }
                 }
             }
