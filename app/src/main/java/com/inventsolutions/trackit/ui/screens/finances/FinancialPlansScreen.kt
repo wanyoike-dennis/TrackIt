@@ -1,5 +1,8 @@
 package com.inventsolutions.trackit.ui.screens.finances
 
+import android.app.DatePickerDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.platform.LocalContext
 import com.inventsolutions.trackit.R
 import com.inventsolutions.trackit.ui.components.TrackItIcon
 import androidx.compose.foundation.BorderStroke
@@ -678,33 +681,76 @@ fun FinancialPlansScreen(
         var contributionMethod by remember(section) { mutableStateOf(FinancialRecord.CONTRIBUTION_MONTHLY) }
         var plannedContribution by remember(section) { mutableStateOf(if (section == FinanceSection.SAVINGS) "2000" else "") }
         var validationError by remember(section) { mutableStateOf<String?>(null) }
+        var optionalDebtDetailsExpanded by remember(section) { mutableStateOf(false) }
+        val context = LocalContext.current
+        val debtRose = Color(0xFFE45B70)
+        val debtEmerald = Color(0xFF16865B)
+        val debtAmber = Color(0xFFD18A19)
+        val parsedCreateAmountMinor = amount.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
+            runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
+        }
+        val debtDirectionColor = when (debtType) {
+            FinancialRecord.DEBT_I_OWE -> debtRose
+            FinancialRecord.DEBT_OWED_TO_ME -> debtEmerald
+            else -> debtAmber
+        }
+        val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
         FinanceBottomSheet(
             onDismissRequest = { showCreate = false },
-            title = { Text(when (section) {
-                FinanceSection.DEBTS -> "Add debt details"
-                FinanceSection.SAVINGS -> "Create a savings space"
-                FinanceSection.ALLOWANCE -> "Set a spending limit"
-            }, fontWeight = FontWeight.Bold) },
+            title = {
+                if (section == FinanceSection.DEBTS) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Add debt", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { showCreate = false },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text("×", style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
+                    Text(if (section == FinanceSection.SAVINGS) "Create a savings space" else "Set a spending limit",
+                        fontWeight = FontWeight.Bold)
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (section == FinanceSection.DEBTS) {
-                        Text("Choose the direction first", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = debtType == FinancialRecord.DEBT_I_OWE,
-                                onClick = { debtType = FinancialRecord.DEBT_I_OWE },
-                                label = { Text("I owe") })
-                            FilterChip(selected = debtType == FinancialRecord.DEBT_OWED_TO_ME,
-                                onClick = { debtType = FinancialRecord.DEBT_OWED_TO_ME },
-                                label = { Text("Owed to me") })
-                            FilterChip(selected = debtType == FinancialRecord.CLIENT_RECEIVABLE,
-                                onClick = { debtType = FinancialRecord.CLIENT_RECEIVABLE },
-                                label = { Text("Unpaid work") })
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                Triple(FinancialRecord.DEBT_I_OWE, "I owe", debtRose),
+                                Triple(FinancialRecord.DEBT_OWED_TO_ME, "Owed to me", debtEmerald),
+                                Triple(FinancialRecord.CLIENT_RECEIVABLE, "Unpaid work", debtAmber)
+                            ).forEach { (type, label, accent) ->
+                                val selected = debtType == type
+                                Surface(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                        .clickable { debtType = type; validationError = null },
+                                    color = if (selected) accent else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(label, modifier = Modifier.padding(horizontal = 3.dp, vertical = 13.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 1)
+                                }
+                            }
                         }
                     }
                     OutlinedTextField(value = title, onValueChange = { title = it; validationError = null },
                         label = { Text(when (section) {
-                            FinanceSection.DEBTS -> "Person / debt description"
+                            FinanceSection.DEBTS -> when (debtType) {
+                                FinancialRecord.DEBT_I_OWE -> "Who do you owe?"
+                                FinancialRecord.DEBT_OWED_TO_ME -> "Who owes you?"
+                                else -> "Client or job"
+                            }
                             FinanceSection.SAVINGS -> "Name your savings"
                             FinanceSection.ALLOWANCE -> "What is this allowance for?"
                         }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -723,12 +769,36 @@ fun FinancialPlansScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    OutlinedTextField(value = amount, onValueChange = { amount = it; validationError = null },
+                    OutlinedTextField(value = amount, onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }; validationError = null },
                         label = { Text(when (section) {
-                            FinanceSection.DEBTS -> "Original debt (KSh)"
+                            FinanceSection.DEBTS -> when (debtType) {
+                                FinancialRecord.DEBT_I_OWE -> "Amount you owe (KSh)"
+                                FinancialRecord.DEBT_OWED_TO_ME -> "Amount owed to you (KSh)"
+                                else -> "Unpaid amount (KSh)"
+                            }
                             FinanceSection.SAVINGS -> "Target amount (KSh) — blank for flexible savings"
                             FinanceSection.ALLOWANCE -> "Spending limit (KSh)"
                         }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (section == FinanceSection.DEBTS) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("500", "1,000", "2,000", "5,000").forEach { quickAmount ->
+                                Surface(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                        .clickable { amount = quickAmount.replace(",", ""); validationError = null },
+                                    color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
+                                        debtDirectionColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(quickAmount, modifier = Modifier.padding(vertical = 10.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
+                                            debtDirectionColor else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                     if (section == FinanceSection.SAVINGS) {
                         OutlinedTextField(
                             value = savingsCategory,
@@ -772,13 +842,73 @@ fun FinancialPlansScreen(
                             )
                         }
                     }
-                    if (section != FinanceSection.ALLOWANCE) {
-                        OutlinedTextField(value = dueDate, onValueChange = { dueDate = it; validationError = null },
-                            label = { Text("Target / due date (YYYY-MM-DD, optional)") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth())
+                    if (section == FinanceSection.DEBTS) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { optionalDebtDetailsExpanded = !optionalDebtDetailsExpanded },
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("Optional details", modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.SemiBold)
+                                Text(if (optionalDebtDetailsExpanded) "⌃" else "⌄",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (optionalDebtDetailsExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Due date", style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("1 wk", "End of month").forEach { preset ->
+                                        OutlinedButton(onClick = {
+                                            val calendar = Calendar.getInstance()
+                                            if (preset == "1 wk") calendar.add(Calendar.DAY_OF_YEAR, 7)
+                                            else {
+                                                calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH))
+                                            }
+                                            dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+                                        }) { Text(preset) }
+                                    }
+                                    OutlinedButton(onClick = {
+                                        val calendar = Calendar.getInstance()
+                                        DatePickerDialog(
+                                            context,
+                                            { _, year, month, day ->
+                                                val chosen = Calendar.getInstance().apply {
+                                                    set(year, month, day, 12, 0, 0)
+                                                    set(Calendar.MILLISECOND, 0)
+                                                }
+                                                dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(chosen.time)
+                                            },
+                                            calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                                            calendar.get(Calendar.DAY_OF_MONTH)
+                                        ).show()
+                                    }) { Text("Choose date") }
+                                }
+                                if (dueDate.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(
+                                            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dueDate) ?: Date()),
+                                            modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        TextButton(onClick = { dueDate = "" }) { Text("Clear") }
+                                    }
+                                }
+                                OutlinedTextField(value = notes, onValueChange = { notes = it },
+                                    label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    } else {
+                        if (section != FinanceSection.ALLOWANCE) {
+                            OutlinedTextField(value = dueDate, onValueChange = { dueDate = it; validationError = null },
+                                label = { Text("Target / due date (YYYY-MM-DD, optional)") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth())
+                        }
+                        OutlinedTextField(value = notes, onValueChange = { notes = it },
+                            label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     }
-                    OutlinedTextField(value = notes, onValueChange = { notes = it },
-                        label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     if (validationError != null) {
                         Text(validationError!!, color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall)
@@ -786,7 +916,14 @@ fun FinancialPlansScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(
+                    enabled = section != FinanceSection.DEBTS || canSaveDebt,
+                    colors = if (section == FinanceSection.DEBTS) ButtonDefaults.buttonColors(
+                        containerColor = debtDirectionColor,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ) else ButtonDefaults.buttonColors(),
+                    onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
                     val minor = parsed?.let { runCatching {
                         it.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
@@ -828,9 +965,20 @@ fun FinancialPlansScreen(
                             showCreate = false
                         }
                     }
-                }) { Text(if (section == FinanceSection.SAVINGS) "Create savings" else "Create plan") }
+                }) {
+                    Text(when (section) {
+                        FinanceSection.DEBTS -> when (debtType) {
+                            FinancialRecord.DEBT_I_OWE -> "Save debt"
+                            FinancialRecord.DEBT_OWED_TO_ME -> "Save owed"
+                            else -> "Save unpaid"
+                        }
+                        FinanceSection.SAVINGS -> "Create savings"
+                        FinanceSection.ALLOWANCE -> "Create plan"
+                    })
+                }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+            dismissButton = if (section == FinanceSection.DEBTS) null
+                else ({ TextButton(onClick = { showCreate = false }) { Text("Cancel") } })
         )
     }
 
