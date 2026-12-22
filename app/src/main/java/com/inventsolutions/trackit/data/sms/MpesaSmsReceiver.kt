@@ -39,6 +39,9 @@ class MpesaSmsReceiver : BroadcastReceiver() {
         val isSafaricomSender = sender.contains("MPESA", true) ||
             sender.contains("M-PESA", true) || sender.contains("SAFARICOM", true)
         val receivedAt = messages.firstOrNull()?.timestampMillis ?: System.currentTimeMillis()
+        // Safaricom sends a normal payment confirmation and a separate Fuliza
+        // facility alert for the same activity. Keep their responsibilities isolated:
+        // the normal confirmation becomes a transaction; the Fuliza alert updates debt only.
         val fuliza = if (bank == null && isSafaricomSender) {
             FulizaSmsParser.parse(body, receivedAt)
         } else null
