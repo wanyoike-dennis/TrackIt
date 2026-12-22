@@ -747,17 +747,24 @@ fun FinancialPlansScreen(
                             }
                         }
                     }
-                    OutlinedTextField(value = title, onValueChange = { title = it; validationError = null },
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it; validationError = null },
                         label = { Text(when (section) {
                             FinanceSection.DEBTS -> when (debtType) {
                                 FinancialRecord.DEBT_I_OWE -> "Who do you owe?"
                                 FinancialRecord.DEBT_OWED_TO_ME -> "Who owes you?"
                                 else -> "Client or job"
                             }
-                            FinanceSection.SAVINGS -> "Name your savings"
+                            FinanceSection.SAVINGS -> "Savings name"
                             FinanceSection.ALLOWANCE -> "What is this allowance for?"
-                        }) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                        }) },
+                        placeholder = {
+                            if (section == FinanceSection.SAVINGS) Text("e.g. Emergency fund")
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
                             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
@@ -926,6 +933,7 @@ fun FinancialPlansScreen(
                                 value = plannedContribution,
                                 onValueChange = { plannedContribution = it; validationError = null },
                                 label = { Text("${if (contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) "Monthly" else "Weekly"} contribution (KSh)") },
+                                placeholder = { Text("e.g. 2,000") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             ,
@@ -965,7 +973,7 @@ fun FinancialPlansScreen(
                         }
                         if (optionalDebtDetailsExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Due date", style = MaterialTheme.typography.labelLarge,
+                                Text("Due date (optional)", style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("1 week", "End of month").forEach { preset ->
