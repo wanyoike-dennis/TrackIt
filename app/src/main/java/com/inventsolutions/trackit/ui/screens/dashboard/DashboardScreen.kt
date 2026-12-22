@@ -126,6 +126,28 @@ private fun todayStartForReminder(source: Calendar): Long =
 @Composable
 fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeModeChanged: (String) -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
+    val budgetSavingsPlan = uiState.budgets.firstOrNull {
+        it.budgetType == com.inventsolutions.trackit.data.local.MonthlyBudget.SAVINGS_ALLOCATION
+    }
+    val budgetSavingsRecord = uiState.financialRecords.firstOrNull {
+        it.type == FinancialRecord.SAVINGS_GOAL && it.notes == "TRACKIT_BUDGET_GOAL"
+    }
+    LaunchedEffect(budgetSavingsPlan?.id, budgetSavingsPlan?.limitMinor, budgetSavingsRecord?.id, budgetSavingsRecord?.targetMinor) {
+        if (budgetSavingsPlan != null && budgetSavingsRecord == null) {
+            viewModel.addFinancialRecord(
+                type = FinancialRecord.SAVINGS_GOAL,
+                title = "Budget savings goal",
+                targetMinor = budgetSavingsPlan.limitMinor,
+                notes = "TRACKIT_BUDGET_GOAL",
+                savingsCategory = FinancialRecord.SAVINGS_GOAL_BASED,
+                contributionMethod = FinancialRecord.CONTRIBUTION_FLEXIBLE
+            )
+        } else if (budgetSavingsPlan != null && budgetSavingsRecord != null &&
+            budgetSavingsRecord.targetMinor != budgetSavingsPlan.limitMinor
+        ) {
+            viewModel.updateFinancialRecord(budgetSavingsRecord.copy(targetMinor = budgetSavingsPlan.limitMinor))
+        }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val personalProfile = context.getSharedPreferences("trackit_personal_profile", android.content.Context.MODE_PRIVATE)
@@ -724,6 +746,11 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                                 expenseCategories = uiState.expenseCategories,
                                 monthlyIncome = monthlyIncome,
                                 monthlySavingsActual = monthlySavingsActual,
+                                savingsRecord = budgetSavingsRecord,
+                                savingsEntries = uiState.financialEntries.filter { it.financialRecordId == budgetSavingsRecord?.id },
+                                accounts = uiState.accounts,
+                                onAddSavingsProgress = viewModel::addFinancialProgress,
+                                onWithdrawSavings = viewModel::withdrawSavings,
                                 spendingByCategory = monthTransactions
                                     .filter { it.type == MoneyTransaction.EXPENSE && it.allowanceRecordId == null }
                                     .groupBy { it.category.lowercase(Locale.getDefault()) }
