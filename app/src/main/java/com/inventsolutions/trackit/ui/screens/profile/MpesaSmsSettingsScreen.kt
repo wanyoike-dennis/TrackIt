@@ -81,7 +81,8 @@ fun MpesaSmsSettingsScreen(
     ) -> Boolean,
     onApprovePendingTransfer: suspend (pendingId: Long, fromAccountId: Long, toAccountId: Long, amountMinor: Long, dateEpochMillis: Long, note: String) -> Boolean,
     onBack: () -> Unit,
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    showPendingOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val database = remember { TrackItDatabase.getInstance(context) }
@@ -179,69 +180,73 @@ fun MpesaSmsSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         if (!embedded) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onBack) { Text("Back") }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Detect new M-Pesa and bank messages", style = MaterialTheme.typography.titleSmall)
-                if (!permissionGranted && !enabled) {
-                    Text("Permission required to enable", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Switch(
-                checked = enabled,
-                onCheckedChange = { checked ->
-                    if (!checked) {
-                        enabled = false
-                        prefs.edit().putBoolean(MpesaSmsReceiver.KEY_ENABLED, false).apply()
-                    } else if (permissionGranted) {
-                        enabled = true
-                        prefs.edit().putBoolean(MpesaSmsReceiver.KEY_ENABLED, true).apply()
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-                    }
-                }
-            )
-        }
-        Text("Pending transactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (pending.isEmpty()) {
-            Text("None", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            pending.forEach { item ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text(
-                            when { item.isAccountTransfer -> "Possible account transfer"; item.type == MoneyTransaction.INCOME -> "Money received"; else -> "Money sent / paid" },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "KSh " + NumberFormat.getNumberInstance(Locale("en", "KE")).format(item.amountMinor / 100.0),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (item.type == MoneyTransaction.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(item.description, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(item.dateEpochMillis)) +
-                                " · " + item.source + " · Ref " + item.reference,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { selectedPendingId = item.id }) { Text("Review details") }
-                            OutlinedButton(onClick = {
-                                scope.launch { database.pendingMpesaTransactionDao().deleteById(item.id) }
-                            }) { Text("Dismiss") }
+            if (showPendingOnly) {
+            Text("Pending transactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (pending.isEmpty()) {
+                Text("None", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                pending.forEach { item ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(
+                                when { item.isAccountTransfer -> "Possible account transfer"; item.type == MoneyTransaction.INCOME -> "Money received"; else -> "Money sent / paid" },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "KSh " + NumberFormat.getNumberInstance(Locale("en", "KE")).format(item.amountMinor / 100.0),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = if (item.type == MoneyTransaction.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(item.description, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(item.dateEpochMillis)) +
+                                    " · " + item.source + " · Ref " + item.reference,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { selectedPendingId = item.id }) { Text("Review details") }
+                                OutlinedButton(onClick = {
+                                    scope.launch { database.pendingMpesaTransactionDao().deleteById(item.id) }
+                                }) { Text("Dismiss") }
+                            }
                         }
                     }
                 }
             }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = onBack) { Text("Back") }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Detect new M-Pesa and bank messages", style = MaterialTheme.typography.titleSmall)
+                    if (!permissionGranted && !enabled) {
+                        Text("Permission required to enable", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { checked ->
+                        if (!checked) {
+                            enabled = false
+                            prefs.edit().putBoolean(MpesaSmsReceiver.KEY_ENABLED, false).apply()
+                        } else if (permissionGranted) {
+                            enabled = true
+                            prefs.edit().putBoolean(MpesaSmsReceiver.KEY_ENABLED, true).apply()
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                        }
+                    }
+                )
+            }
+    
         }
     }
 }
