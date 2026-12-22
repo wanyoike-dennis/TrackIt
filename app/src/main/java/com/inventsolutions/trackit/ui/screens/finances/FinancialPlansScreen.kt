@@ -2129,7 +2129,6 @@ private fun FinanceEntryBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
         dragHandle = null
     ) {
         Column(
