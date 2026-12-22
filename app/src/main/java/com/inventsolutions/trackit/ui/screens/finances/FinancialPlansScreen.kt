@@ -683,16 +683,8 @@ fun FinancialPlansScreen(
         var validationError by remember(section) { mutableStateOf<String?>(null) }
         var optionalDebtDetailsExpanded by remember(section) { mutableStateOf(false) }
         val context = LocalContext.current
-        val debtRose = Color(0xFFE45B70)
-        val debtEmerald = Color(0xFF16865B)
-        val debtAmber = Color(0xFFD18A19)
         val parsedCreateAmountMinor = amount.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
-        }
-        val debtDirectionColor = when (debtType) {
-            FinancialRecord.DEBT_I_OWE -> debtRose
-            FinancialRecord.DEBT_OWED_TO_ME -> debtEmerald
-            else -> debtAmber
         }
         val canSaveDebt = title.isNotBlank() && (parsedCreateAmountMinor ?: 0L) > 0L
         FinanceBottomSheet(
@@ -723,21 +715,23 @@ fun FinancialPlansScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                Triple(FinancialRecord.DEBT_I_OWE, "I owe", debtRose),
-                                Triple(FinancialRecord.DEBT_OWED_TO_ME, "Owed to me", debtEmerald),
-                                Triple(FinancialRecord.CLIENT_RECEIVABLE, "Unpaid work", debtAmber)
-                            ).forEach { (type, label, accent) ->
+                                FinancialRecord.DEBT_I_OWE to "I owe",
+                                FinancialRecord.DEBT_OWED_TO_ME to "Owed to me",
+                                FinancialRecord.CLIENT_RECEIVABLE to "Unpaid work"
+                            ).forEach { (type, label) ->
                                 val selected = debtType == type
                                 Surface(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                                         .clickable { debtType = type; validationError = null },
-                                    color = if (selected) accent else Color.Transparent,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                        else Color.Transparent,
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(label, modifier = Modifier.padding(horizontal = 3.dp, vertical = 13.dp),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         maxLines = 1)
                                 }
@@ -786,7 +780,7 @@ fun FinancialPlansScreen(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                         .clickable { amount = quickAmount.replace(",", ""); validationError = null },
                                     color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
-                                        debtDirectionColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Text(quickAmount, modifier = Modifier.padding(vertical = 10.dp),
@@ -794,7 +788,8 @@ fun FinancialPlansScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
-                                            debtDirectionColor else MaterialTheme.colorScheme.onSurfaceVariant)
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -919,11 +914,7 @@ fun FinancialPlansScreen(
                 Button(
                     modifier = if (section == FinanceSection.DEBTS) Modifier.fillMaxWidth() else Modifier,
                     enabled = section != FinanceSection.DEBTS || canSaveDebt,
-                    colors = if (section == FinanceSection.DEBTS) ButtonDefaults.buttonColors(
-                        containerColor = debtDirectionColor,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ) else ButtonDefaults.buttonColors(),
+                    colors = ButtonDefaults.buttonColors(),
                     onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
                     val minor = parsed?.let { runCatching {
