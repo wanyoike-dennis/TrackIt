@@ -1247,7 +1247,7 @@ fun AccountsScreen(
 
     if (showTransfer) {
         val bestSource = active.filter { (balances[it.id] ?: 0L) > 0L }
-            .maxByOrNull { balances[it.id] ?: 0L } ?: active.firstOrNull()
+            .maxByOrNull { balances[it.id] ?: 0L }
         var fromId by remember(active, balances) { mutableStateOf(bestSource?.id ?: 0L) }
         var toId by remember(active, balances) {
             mutableStateOf(active.firstOrNull { it.id != bestSource?.id }?.id ?: 0L)
@@ -1313,7 +1313,7 @@ fun AccountsScreen(
                                 }
                             }
                             DropdownMenu(fromExpanded, { fromExpanded = false }) {
-                                active.forEach { item ->
+                                active.filter { (balances[it.id] ?: it.openingBalanceMinor) > 0L }.forEach { item ->
                                     DropdownMenuItem(
                                         text = {
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
