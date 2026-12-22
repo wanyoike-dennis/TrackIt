@@ -248,7 +248,12 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                         frequency = frequency,
                         nextRunEpochMillis = firstRunEpochMillis,
                         accountId = accountId,
-                        categoryId = categoryId
+                        categoryId = categoryId,
+                        scheduledDayOfMonth = if (frequency == RecurringTransaction.MONTHLY) {
+                            java.util.Calendar.getInstance().apply {
+                                timeInMillis = firstRunEpochMillis
+                            }.get(java.util.Calendar.DAY_OF_MONTH)
+                        } else null
                     )
                 )
                 processDueRecurringTransactions()
@@ -275,8 +280,26 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             runCatching {
                 val normalizedCategory = item.category.trim()
                 val categoryId = categoryRepository.ensureCategory(normalizedCategory, item.type)
+                val existing = recurringTransactionDao.getById(item.id)
+                    ?: error("Recurring transaction no longer exists.")
+                val scheduleDateChanged = item.nextRunEpochMillis != existing.nextRunEpochMillis
+                val scheduledDay = if (item.frequency == RecurringTransaction.MONTHLY) {
+                    if (item.scheduledDayOfMonth == null ||
+                        existing.frequency != RecurringTransaction.MONTHLY ||
+                        scheduleDateChanged
+                    ) {
+                        java.util.Calendar.getInstance().apply {
+                            timeInMillis = item.nextRunEpochMillis
+                        }.get(java.util.Calendar.DAY_OF_MONTH)
+                    } else item.scheduledDayOfMonth
+                } else null
                 recurringTransactionDao.update(
-                    item.copy(title = title, category = normalizedCategory, categoryId = categoryId)
+                    item.copy(
+                        title = title,
+                        category = normalizedCategory,
+                        categoryId = categoryId,
+                        scheduledDayOfMonth = scheduledDay
+                    )
                 )
                 processDueRecurringTransactions()
                 PaydayAutomation.scheduleNext(app)
@@ -340,7 +363,8 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
                                 RecurringTransaction.BIWEEKLY ->
                                     add(java.util.Calendar.DAY_OF_MONTH, 14)
                                 RecurringTransaction.MONTHLY -> {
-                                    val scheduledDay = get(java.util.Calendar.DAY_OF_MONTH)
+                                    val scheduledDay = (current.scheduledDayOfMonth
+                                        ?: get(java.util.Calendar.DAY_OF_MONTH)).coerceIn(1, 31)
                                     set(java.util.Calendar.DAY_OF_MONTH, 1)
                                     add(java.util.Calendar.MONTH, 1)
                                     set(
