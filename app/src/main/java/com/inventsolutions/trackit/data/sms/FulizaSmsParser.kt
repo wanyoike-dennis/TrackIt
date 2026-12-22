@@ -13,18 +13,21 @@ data class ParsedFulizaEvent(
     val accessFeeMinor: Long = 0L,
     val dueDateEpochMillis: Long? = null,
     val dueDateLabel: String? = null,
-    val receivedAtEpochMillis: Long
+    val receivedAtEpochMillis: Long,
+    val availableLimitMinor: Long? = null
 )
 
 object FulizaSmsParser {
     const val BORROWING = "BORROWING"
     const val REPAYMENT = "REPAYMENT"
+    const val LIMIT_UPDATE = "LIMIT_UPDATE"
 
     private val reference = Regex("""^\s*([A-Z0-9]{10})\s+Confirmed\.?""", RegexOption.IGNORE_CASE)
     private val borrowingAmount = Regex("""Fuliza\s+M-PESA\s+amount\s+is\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val accessFee = Regex("""Access\s+Fee\s+charged\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val dueDate = Regex("""\bdue\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})""", RegexOption.IGNORE_CASE)
     private val repayment = Regex("""Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s+from\s+your\s+M-PESA\s+has\s+been\s+used\s+to\s+(?:partially\s+)?pay\s+your\s+outstanding\s+Fuliza\s+M-PESA""", RegexOption.IGNORE_CASE)
+    private val availableLimit = Regex("""available\s+Fuliza(?:\s+M-PESA)?\s+limit\s+is\s+Ksh\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
 
     fun parse(
         message: String,
@@ -34,6 +37,7 @@ object FulizaSmsParser {
         val normalized = message.replace("\r", " ").replace("\n", " ")
             .replace(Regex("""\s+"""), " ").trim()
         val ref = reference.find(normalized)?.groupValues?.getOrNull(1)?.uppercase(Locale.ROOT) ?: return null
+        val availableMinor = availableLimit.find(normalized)?.groupValues?.getOrNull(1)?.let(::toMinor)
 
         val repaymentMatch = repayment.find(normalized)
         if (repaymentMatch != null) {
@@ -43,26 +47,42 @@ object FulizaSmsParser {
                 reference = ref,
                 kind = REPAYMENT,
                 amountMinor = amount,
-                receivedAtEpochMillis = receivedAtEpochMillis
+                receivedAtEpochMillis = receivedAtEpochMillis,
+                availableLimitMinor = availableMinor
             )
         }
 
-        val borrowingMatch = borrowingAmount.find(normalized) ?: return null
-        val amount = toMinor(borrowingMatch.groupValues[1]) ?: return null
-        val fee = accessFee.find(normalized)?.groupValues?.getOrNull(1)?.let(::toMinor) ?: 0L
-        if (amount <= 0L || fee < 0L) return null
-        val dueLabel = dueDate.find(normalized)?.groupValues?.getOrNull(1)
-        val dueEpoch = dueLabel?.let { parseDueDate(it, timeZone) }
+        val borrowingMatch = borrowingAmount.find(normalized)
+        if (borrowingMatch != null) {
+            val amount = toMinor(borrowingMatch.groupValues[1]) ?: return null
+            val fee = accessFee.find(normalized)?.groupValues?.getOrNull(1)?.let(::toMinor) ?: 0L
+            if (amount <= 0L || fee < 0L) return null
+            val dueLabel = dueDate.find(normalized)?.groupValues?.getOrNull(1)
+            val dueEpoch = dueLabel?.let { parseDueDate(it, timeZone) }
 
-        return ParsedFulizaEvent(
-            reference = ref,
-            kind = BORROWING,
-            amountMinor = amount,
-            accessFeeMinor = fee,
-            dueDateEpochMillis = dueEpoch,
-            dueDateLabel = dueLabel,
-            receivedAtEpochMillis = receivedAtEpochMillis
-        )
+            return ParsedFulizaEvent(
+                reference = ref,
+                kind = BORROWING,
+                amountMinor = amount,
+                accessFeeMinor = fee,
+                dueDateEpochMillis = dueEpoch,
+                dueDateLabel = dueLabel,
+                receivedAtEpochMillis = receivedAtEpochMillis,
+                availableLimitMinor = availableMinor
+            )
+        }
+
+        if (availableMinor != null && availableMinor >= 0L) {
+            return ParsedFulizaEvent(
+                reference = ref,
+                kind = LIMIT_UPDATE,
+                amountMinor = 0L,
+                receivedAtEpochMillis = receivedAtEpochMillis,
+                availableLimitMinor = availableMinor
+            )
+        }
+
+        return null
     }
 
     private fun toMinor(value: String): Long? = try {
