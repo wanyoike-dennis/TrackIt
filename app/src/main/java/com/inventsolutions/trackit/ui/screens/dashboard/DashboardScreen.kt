@@ -581,8 +581,8 @@ fun DashboardScreen(viewModel: TransactionViewModel, themeMode: String, onThemeM
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("Home", "Activity", "Budgets", "Accounts").forEach { tab ->
-                            val selected = selectedTab == tab || (selectedTab == "Money" && tab == "Accounts")
+                        listOf("Home", "Activity", "Budgets", "Money", "Accounts").forEach { tab ->
+                            val selected = selectedTab == tab
                             val activeColor = MaterialTheme.colorScheme.primary
                             val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
                             Column(
