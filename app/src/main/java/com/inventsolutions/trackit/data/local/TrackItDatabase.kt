@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MoneyTransaction::class, MonthlyBudget::class, ExpenseCategory::class, FinancialRecord::class, FinancialRecordEntry::class, RecurringTransaction::class, FinancialAccount::class, AccountTransfer::class, AccountReconciliation::class, PendingMpesaTransaction::class, MpesaImportReference::class],
-    version = 19,
+    version = 20,
     exportSchema = false
 )
 abstract class TrackItDatabase : RoomDatabase() {
@@ -330,6 +330,22 @@ abstract class TrackItDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE recurring_transactions ADD COLUMN scheduledDayOfMonth INTEGER")
+                // Existing schedules retain the day of their currently saved next run.
+                // The original day cannot be recovered if an older version already drifted it.
+                database.execSQL("""
+                    UPDATE recurring_transactions
+                    SET scheduledDayOfMonth = CAST(
+                        strftime('%d', nextRunEpochMillis / 1000, 'unixepoch', 'localtime')
+                        AS INTEGER
+                    )
+                    WHERE frequency = 'MONTHLY'
+                """.trimIndent())
+            }
+        }
+
         private val DEFAULT_CATEGORY_CALLBACK = object : RoomDatabase.Callback() {
             override fun onCreate(database: SupportSQLiteDatabase) {
                 super.onCreate(database)
@@ -342,7 +358,7 @@ abstract class TrackItDatabase : RoomDatabase() {
         fun getInstance(context: Context): TrackItDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, TrackItDatabase::class.java, "trackit_database")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
                     .addCallback(DEFAULT_CATEGORY_CALLBACK)
                     .build()
                     .also { INSTANCE = it }
