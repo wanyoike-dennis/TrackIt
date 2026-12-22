@@ -2127,11 +2127,20 @@ private fun MiniBudget(
 
 @Composable
 private fun ActivityRow(item: ActivityItem) {
+    val tint = if (item.income) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+    val accent = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (item.income) "↗" else "↓", color = accent, fontSize = 20.sp,
+                fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2139,6 +2148,7 @@ private fun ActivityRow(item: ActivityItem) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Spacer(Modifier.width(8.dp))
         Text(item.amount, style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = if (item.income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
