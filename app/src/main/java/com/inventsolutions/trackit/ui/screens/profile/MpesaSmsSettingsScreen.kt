@@ -179,11 +179,10 @@ fun MpesaSmsSettingsScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        if (!embedded) {
-            if (showPendingOnly) {
+        if (showPendingOnly) {
             Text("Pending transactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (pending.isEmpty()) {
-                Text("None", style = MaterialTheme.typography.bodySmall,
+                Text("No pending transactions", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 pending.forEach { item ->
@@ -217,7 +216,8 @@ fun MpesaSmsSettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!embedded) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Bank & M-Pesa SMS import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = onBack) { Text("Back") }
@@ -226,10 +226,11 @@ fun MpesaSmsSettingsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Detect new M-Pesa and bank messages", style = MaterialTheme.typography.titleSmall)
-                    if (!permissionGranted && !enabled) {
-                        Text("Permission required to enable", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text(
+                        if (permissionGranted) "SMS permission granted" else "Permission required to enable",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Switch(
                     checked = enabled,
@@ -246,7 +247,6 @@ fun MpesaSmsSettingsScreen(
                     }
                 )
             }
-    
         }
     }
 }
