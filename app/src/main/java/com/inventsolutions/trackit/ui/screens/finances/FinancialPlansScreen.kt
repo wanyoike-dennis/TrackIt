@@ -683,7 +683,7 @@ fun FinancialPlansScreen(
         var plannedContribution by remember(section) { mutableStateOf("") }
         var validationError by remember(section) { mutableStateOf<String?>(null) }
         var optionalDebtDetailsExpanded by remember(section) { mutableStateOf(false) }
-        var savingsDateExpanded by remember(section) { mutableStateOf(false) }
+        var savingsOptionalDetailsExpanded by remember(section) { mutableStateOf(false) }
         val context = LocalContext.current
         val parsedCreateAmountMinor = amount.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
@@ -697,6 +697,11 @@ fun FinancialPlansScreen(
         val parsedContributionMinor = plannedContribution.trim().replace(",", "").toBigDecimalOrNull()?.let { value ->
             runCatching { value.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() }.getOrNull()
         }
+        val canSaveSavings = title.isNotBlank() &&
+            (parsedCreateAmountMinor ?: 0L) > 0L &&
+            savingsCategory.isNotBlank() &&
+            (contributionMethod !in setOf(FinancialRecord.CONTRIBUTION_WEEKLY, FinancialRecord.CONTRIBUTION_MONTHLY) ||
+                (parsedContributionMinor ?: 0L) > 0L)
         val estimatedMonths = if ((parsedCreateAmountMinor ?: 0L) > 0L && (parsedContributionMinor ?: 0L) > 0L) {
             val periods = parsedCreateAmountMinor!!.toDouble() / parsedContributionMinor!!.toDouble()
             kotlin.math.ceil(if (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY) periods / 4.345 else periods).toInt().coerceAtLeast(1)
@@ -867,12 +872,10 @@ fun FinancialPlansScreen(
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 listOf(
                                     FinancialRecord.SAVINGS_EMERGENCY,
-                                    FinancialRecord.SAVINGS_GOAL_BASED,
+                                    FinancialRecord.SAVINGS_RENT,
                                     FinancialRecord.SAVINGS_UPCOMING_EXPENSES,
-                                    FinancialRecord.SAVINGS_LONG_TERM,
                                     FinancialRecord.SAVINGS_BUSINESS,
-                                    FinancialRecord.SAVINGS_LIFESTYLE,
-                                    FinancialRecord.SAVINGS_GENERAL
+                                    FinancialRecord.SAVINGS_GOAL_BASED
                                 ).forEach { category ->
                                     val selected = savingsCategory == category
                                     Surface(
@@ -884,12 +887,10 @@ fun FinancialPlansScreen(
                                         Text(
                                             when (category) {
                                                 FinancialRecord.SAVINGS_EMERGENCY -> "Emergency"
-                                                FinancialRecord.SAVINGS_GOAL_BASED -> "Goal-based"
+                                                FinancialRecord.SAVINGS_RENT -> "Rent"
                                                 FinancialRecord.SAVINGS_UPCOMING_EXPENSES -> "Bills"
-                                                FinancialRecord.SAVINGS_LONG_TERM -> "Long-term"
                                                 FinancialRecord.SAVINGS_BUSINESS -> "Business"
-                                                FinancialRecord.SAVINGS_LIFESTYLE -> "Lifestyle"
-                                                else -> "General"
+                                                else -> "Goal"
                                             },
                                             Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                             style = MaterialTheme.typography.labelMedium,
@@ -921,14 +922,14 @@ fun FinancialPlansScreen(
                                         contributionMethod = method
                                         validationError = null
                                     },
-                                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    color = if (selected) Color(0xFF218653) else Color.Transparent,
                                     shape = RoundedCornerShape(11.dp)
                                 ) {
                                     Text(label, Modifier.padding(vertical = 11.dp, horizontal = 1.dp),
                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                        color = if (selected) Color.White
                                             else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -1044,23 +1045,23 @@ fun FinancialPlansScreen(
                         if (section == FinanceSection.SAVINGS) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
-                                    onClick = { savingsDateExpanded = !savingsDateExpanded },
+                                    onClick = { savingsOptionalDetailsExpanded = !savingsOptionalDetailsExpanded },
                                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        if (savingsDateExpanded) "Hide target date (optional)" else "＋ Add target date (optional)",
+                                        if (savingsOptionalDetailsExpanded) "Hide optional details" else "＋ Add target date & notes (optional)",
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                if (savingsDateExpanded) {
+                                if (savingsOptionalDetailsExpanded) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        listOf("3 months", "6 months", "1 year").forEach { preset ->
+                                        listOf("3m", "6m", "1y").forEach { preset ->
                                             Surface(
                                                 Modifier.clip(RoundedCornerShape(10.dp)).clickable {
                                                     val calendar = Calendar.getInstance()
                                                     when (preset) {
-                                                        "3 months" -> calendar.add(Calendar.MONTH, 3)
-                                                        "6 months" -> calendar.add(Calendar.MONTH, 6)
+                                                        "3m" -> calendar.add(Calendar.MONTH, 3)
+                                                        "6m" -> calendar.add(Calendar.MONTH, 6)
                                                         else -> calendar.add(Calendar.YEAR, 1)
                                                     }
                                                     dueDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
@@ -1108,7 +1109,7 @@ fun FinancialPlansScreen(
                 Button(
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp),
-                    enabled = section != FinanceSection.DEBTS || canSaveDebt,
+                    enabled = when (section) { FinanceSection.DEBTS -> canSaveDebt; FinanceSection.SAVINGS -> canSaveSavings; FinanceSection.ALLOWANCE -> true },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (section == FinanceSection.DEBTS) debtSemanticColor
                             else MaterialTheme.colorScheme.primary,
@@ -1135,8 +1136,8 @@ fun FinancialPlansScreen(
                         section != FinanceSection.SAVINGS && (minor == null || minor <= 0L) -> validationError = "Enter an amount greater than zero."
                         dueDate.isNotBlank() && parsedDate == null && section != FinanceSection.ALLOWANCE ->
                             validationError = "Use a valid date in YYYY-MM-DD format."
-                        section == FinanceSection.SAVINGS && minor != null && minor > 0L && savingsCategory.isBlank() ->
-                            validationError = "Enter a savings category."
+                        section == FinanceSection.SAVINGS && savingsCategory.isBlank() ->
+                            validationError = "Choose a savings category."
                         section == FinanceSection.SAVINGS &&
                             (contributionMethod == FinancialRecord.CONTRIBUTION_WEEKLY ||
                                 contributionMethod == FinancialRecord.CONTRIBUTION_MONTHLY) &&
