@@ -286,14 +286,14 @@ fun AccountsScreen(
     val active = accounts.filter { !it.archived }
     val balances = accounts.associate { account ->
         val transactionMovement = transactions.filter {
-            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            it.accountId == account.id && it.dateEpochMillis >= account.openingDateEpochMillis
         }.sumOf { if (it.type == MoneyTransaction.INCOME) it.amountMinor else -it.amountMinor }
         val transferMovement = transfers.filter {
-            it.createdAtEpochMillis >= account.openingDateEpochMillis &&
+            it.dateEpochMillis >= account.openingDateEpochMillis &&
                 (it.fromAccountId == account.id || it.toAccountId == account.id)
         }.sumOf { if (it.toAccountId == account.id) it.amountMinor else -it.amountMinor }
         val financialMovement = financialEntries.filter {
-            it.accountId == account.id && it.createdAtEpochMillis >= account.openingDateEpochMillis
+            it.accountId == account.id && it.dateEpochMillis >= account.openingDateEpochMillis
         }.sumOf {
             when (it.entryType) {
                 FinancialRecordEntry.CONTRIBUTION, FinancialRecordEntry.REPAYMENT -> -it.amountMinor
@@ -655,14 +655,14 @@ fun AccountsScreen(
             }
 
             val accountTransactions = transactions.filter {
-                it.accountId == detailAccount.id && it.createdAtEpochMillis >= detailAccount.openingDateEpochMillis
+                it.accountId == detailAccount.id && it.dateEpochMillis >= detailAccount.openingDateEpochMillis
             }
             val accountTransfers = transfers.filter {
                 (it.fromAccountId == detailAccount.id || it.toAccountId == detailAccount.id) &&
-                    it.createdAtEpochMillis >= detailAccount.openingDateEpochMillis
+                    it.dateEpochMillis >= detailAccount.openingDateEpochMillis
             }
             val accountEntries = financialEntries.filter {
-                it.accountId == detailAccount.id && it.createdAtEpochMillis >= detailAccount.openingDateEpochMillis
+                it.accountId == detailAccount.id && it.dateEpochMillis >= detailAccount.openingDateEpochMillis
             }
             val accountReconciliations = reconciliations.filter {
                 it.accountId == detailAccount.id && it.reconciledAtEpochMillis >= detailAccount.openingDateEpochMillis
