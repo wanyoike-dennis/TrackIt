@@ -690,51 +690,35 @@ fun FinancialPlansScreen(
         FinanceBottomSheet(
             onDismissRequest = { showCreate = false },
             title = {
-                if (section == FinanceSection.DEBTS) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Add debt", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = { showCreate = false },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text("×", style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                } else {
-                    Text(if (section == FinanceSection.SAVINGS) "Create a savings space" else "Set a spending limit",
-                        fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    when (section) {
+                        FinanceSection.DEBTS -> "Add debt"
+                        FinanceSection.SAVINGS -> "Create a savings space"
+                        FinanceSection.ALLOWANCE -> "Set a spending limit"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (section == FinanceSection.DEBTS) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Text(
+                            "Debt type",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
                                 FinancialRecord.DEBT_I_OWE to "I owe",
                                 FinancialRecord.DEBT_OWED_TO_ME to "Owed to me",
                                 FinancialRecord.CLIENT_RECEIVABLE to "Unpaid work"
                             ).forEach { (type, label) ->
-                                val selected = debtType == type
-                                Surface(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                        .clickable { debtType = type; validationError = null },
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                        else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(label, modifier = Modifier.padding(horizontal = 3.dp, vertical = 13.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        maxLines = 1)
-                                }
+                                FilterChip(
+                                    selected = debtType == type,
+                                    onClick = { debtType = type; validationError = null },
+                                    label = { Text(label) }
+                                )
                             }
                         }
                     }
@@ -774,23 +758,16 @@ fun FinancialPlansScreen(
                             FinanceSection.ALLOWANCE -> "Spending limit (KSh)"
                         }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (section == FinanceSection.DEBTS) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("500", "1,000", "2,000", "5,000").forEach { quickAmount ->
-                                Surface(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                        .clickable { amount = quickAmount.replace(",", ""); validationError = null },
-                                    color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
-                                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(quickAmount, modifier = Modifier.padding(vertical = 10.dp),
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (amount.replace(",", "") == quickAmount.replace(",", ""))
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                                FilterChip(
+                                    selected = amount.replace(",", "") == quickAmount.replace(",", ""),
+                                    onClick = {
+                                        amount = quickAmount.replace(",", "")
+                                        validationError = null
+                                    },
+                                    label = { Text(quickAmount) }
+                                )
                             }
                         }
                     }
@@ -838,19 +815,14 @@ fun FinancialPlansScreen(
                         }
                     }
                     if (section == FinanceSection.DEBTS) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .clickable { optionalDebtDetailsExpanded = !optionalDebtDetailsExpanded },
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                            shape = RoundedCornerShape(12.dp)
+                        TextButton(
+                            onClick = { optionalDebtDetailsExpanded = !optionalDebtDetailsExpanded },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
                         ) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text("Optional details", modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold)
-                                Text(if (optionalDebtDetailsExpanded) "⌃" else "⌄",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            Text(
+                                if (optionalDebtDetailsExpanded) "Hide optional details" else "Add optional details",
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         if (optionalDebtDetailsExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -912,9 +884,7 @@ fun FinancialPlansScreen(
             },
             confirmButton = {
                 Button(
-                    modifier = if (section == FinanceSection.DEBTS) Modifier.fillMaxWidth() else Modifier,
                     enabled = section != FinanceSection.DEBTS || canSaveDebt,
-                    colors = ButtonDefaults.buttonColors(),
                     onClick = {
                     val parsed = amount.trim().replace(",", "").toBigDecimalOrNull()
                     val minor = parsed?.let { runCatching {
@@ -969,8 +939,7 @@ fun FinancialPlansScreen(
                     })
                 }
             },
-            dismissButton = if (section == FinanceSection.DEBTS) null
-                else ({ TextButton(onClick = { showCreate = false }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
         )
     }
 
